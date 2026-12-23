@@ -13,7 +13,7 @@ export async function parse(text) { // 링크, 코드, 옛 코드를 모두 받�
   const t = String(text).trim(), m = t.match(/#s=([\w-]+)/) ?? t.match(/^([zj][\w-]{8,})$/);
   try { if (m) return clean(D.bank, D.B, unpack(D.bank, await open(m[1]))); const v = JSON.parse(decodeURIComponent(escape(atob(t)))); return v?.v === 1 ? clean(D.bank, D.B, v) : null; } catch { return null; }
 }
-export const worth = (S) => Object.keys(S.log).length + Object.keys(S.star).length + (S.run ? 1 : 0) + S.day - 1;
+export const worth = (S) => Object.keys(S.log).length + Object.keys(S.star).length + Object.keys(S.tale).length + (S.run ? 1 : 0) + S.day - 1;
 export function keep(S) { // 저장하고, 누르는 순간 바로 복사할 수 있게 링크를 미리 만들어 둔다
   try { localStorage.setItem(KEY, JSON.stringify(S)); failed = false; } catch { failed = true; }
   const mine = ++turn; link = '';

@@ -2,7 +2,7 @@
 import { foils, near, norm, strip, chosung, canBlank, twin } from './parts.js';
 import { essay, says, ratio } from './mark.js';
 
-const cued = (q) => { const a = q.parts.filter((p) => p.key && p.cued && p.key.length <= 16 && (p.num || p.term)); return a.filter((p) => !a.some((o) => o !== p && twin(o, p))); }, 
+const cued = (q) => { const a = q.parts.filter((p) => p.key && p.cued && p.key.length <= 16 && canBlank(q, p)); return a.filter((p) => !a.some((o) => o !== p && twin(o, p))); }, 
   fakes = (q) => (q.w ?? []).filter((t) => t.length <= 40), brief = (q) => q.parts.filter((p) => p.text.length <= 40);
 const list = (q) => fakes(q).length >= 4 && brief(q).length >= 3, line = (p, key) => strip(p.raw.replace(`[${p.key}]`, key)), pickIn = (a, n, r) => r.shuffle(a).slice(0, n).sort((x, y) => x.i - y.i);
 const terms = (q, lo, hi) => q.parts.filter((p) => p.term && norm(p.key).length >= lo && norm(p.key).length <= hi && (p.cued || q.a.length === 1));
