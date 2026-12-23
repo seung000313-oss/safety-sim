@@ -71,3 +71,7 @@ mark{background:none;color:var(--blue);font-weight:700}small{font-size:.875rem}
 .role{display:inline-block;margin-left:8px;padding:2px 8px;font-size:.8125rem;font-style:normal;font-weight:700;line-height:1.4;color:#fff;background:var(--blue)}.role.red{background:var(--red)}.role.yellow{background:var(--yel);color:var(--ink)}.job .role{margin:0 8px 0 0}
 
 .lock{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:360px;margin:15vh auto 0;padding:0 24px}.lock label{font-weight:600}.lock input{width:100%;min-width:0;min-height:48px;padding:8px 12px;border:0;background:var(--paper);box-shadow:var(--box);border-radius:0}.lock p{min-height:1.55em}
+/* 홈 화면 앱: 문서 대신 #app이 스크롤해야 상태 표시줄 밑이 흐려지지 않는다 */
+.app,.app body{height:100%;overflow:hidden}.app #app{height:100%;overflow:hidden auto;overscroll-behavior:contain}
+.app body::before{content:"";position:fixed;inset:0 0 auto;height:4px;background:var(--bg);z-index:10;pointer-events:none}
+.app #live{top:0}

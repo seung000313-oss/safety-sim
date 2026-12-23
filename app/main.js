@@ -11,6 +11,8 @@ import { sfx, setSound, unlock } from './audio.js';
 
 const KEY = 'safety-sim:save', app = $('#app'), D = {}; let S, at = 'home', fails = false, line = 0, zone = null, briefed = '';
 const load = async (f) => { const r = await fetch(`data/${f}.json`); if (!r.ok) throw Error(f); return r.json(); };
+document.documentElement.classList.toggle('app', navigator.standalone === true || matchMedia('(display-mode:standalone)').matches); // 홈 화면에서 연 앱
+const toTop = () => { scrollTo(0, 0); app.scrollTop = 0; };
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); fails = false; } catch { fails = true; } };
 const seed = () => SEED ?? crypto.getRandomValues(new Uint32Array(1))[0];
 const phase = (p) => { document.body.dataset.phase = p; };
@@ -21,10 +23,10 @@ function home() {
   app.innerHTML = `<main class="home ${sky}"><header class="bar"><h1 class="logo">산업안전시뮬레이터</h1><button class="btn sm" data-go="menu">${icon('menu')}메뉴</button></header><div class="land"><div class="sky" aria-hidden="true">${'<i></i>'.repeat(3)}</div>${siteMap(lv, z, Object.entries(D.B.zonesOf).map(([k, l]) => [k, l[(S.day - 1) % l.length], k === S.mate]))}</div>
   <section class="desk"><button class="fig" data-act="talk" aria-label="${p.name}에게 말 걸기">${portrait(S.mate, { name: p.name })}</button><div class="say"><p class="bub" id="talk"><b>${p.name}</b>${esc(p.hi[line % 3])}</p><p class="day"><b>${S.day}일째</b><span>${got} / ${D.bank.items.length}</span></p>${S.run ? '<button class="btn pri" data-act="resume">이어서 근무</button><button class="btn" data-act="new">새 근무</button>' : '<button class="btn pri" data-act="new">출근</button>'}</div></section>${fails ? '<p class="warn">저장 공간이 부족해 기록이 남지 않습니다.</p>' : ''}<footer class="legal">${LEGAL.map((t) => `<p>${t}</p>`).join('')}</footer></main>`; paint(app);
 }
-function mates(z = null, c = null) { zone = z; phase('mates'); at = 'mates'; app.innerHTML = `<main class="page"><header class="bar"><button class="icb" data-go="home" aria-label="뒤로">${icon('back')}</button><h1>${c ? '함께 풀 동료' : z ? `${SHORT[z]} 근무` : '오늘의 동료'}</h1></header><div class="cast pick">${Object.entries(D.cast).map(([k, p]) => `<button class="pcard" data-mate="${k}" aria-pressed="${k === S.mate}"><div class="pt">${portrait(k, { name: p.name })}</div><b>${p.name}<em class="role ${k}">${p.role}</em></b><small>${D.B.zonesOf[k].map((i) => SHORT[i]).join(' · ')}<br>${p.trait}</small></button>`).join('')}</div></main>`; scrollTo(0, 0); }
+function mates(z = null, c = null) { zone = z; phase('mates'); at = 'mates'; app.innerHTML = `<main class="page"><header class="bar"><button class="icb" data-go="home" aria-label="뒤로">${icon('back')}</button><h1>${c ? '함께 풀 동료' : z ? `${SHORT[z]} 근무` : '오늘의 동료'}</h1></header><div class="cast pick">${Object.entries(D.cast).map(([k, p]) => `<button class="pcard" data-mate="${k}" aria-pressed="${k === S.mate}"><div class="pt">${portrait(k, { name: p.name })}</div><b>${p.name}<em class="role ${k}">${p.role}</em></b><small>${D.B.zonesOf[k].map((i) => SHORT[i]).join(' · ')}<br>${p.trait}</small></button>`).join('')}</div></main>`; toTop(); }
 function begin(mate, z, concept = null) { S.mate = mate; S.run = newRun(D.bank, D.B, S.log, S.tick, { seed: seed() + S.tick * (SEED === null ? 0 : 977), mate, zone: z, concept, day: S.day }); briefed = ''; keep(); draw(); }
 function draw() { // 근무 상태에 맞는 화면 하나를 그린다
-  const s = S.run; if (!s) return home(); at = 'run'; scrollTo(0, 0);
+  const s = S.run; if (!s) return home(); at = 'run'; toTop();
   if (s.phase === 'route' || s.phase === 'rested') return route(s); if (s.phase === 'end') return finish(s); if (s.phase === 'judged') { S.run = advance(D.bank, D.B, S.log, S.tick, s); keep(); return draw(); }
   const x = round(D.bank, s), q = D.bank.byId.get(s.q.id), tag = s.node.kind === 'drill' ? s.log.length : s.step + s.node.kind;
   const go = () => { phase('play'); $$('.cover', app).forEach((e) => e.remove()); P.start(app, { x, s: S.run, q, B: D.B, bank: D.bank, cast: D.cast, calm: S.set.calm, onHint() { const n = hint(S.run); if (n === S.run) return null; S.run = n; keep(); return n.hints; }, onDone }); };
@@ -46,7 +48,7 @@ function finish(s) {
 }
 function go(to) {
   if (to === 'home') return home(); P.stop(); const [k, v] = to.split(':'), f = { menu: K.menu, dex: K.dex, wrong: K.wrong, people: K.people, stat: K.stat, set: K.settings, con: K.concept, who: K.person }[k]; if (!f) return home();
-  if (k === 'who') S.read[v] = bondLevel(D.B, S.bond[v] ?? 0); at = to; phase(k); app.innerHTML = `<main class="page p-${k}">${f(D, S, v)}</main>`; scrollTo(0, 0);
+  if (k === 'who') S.read[v] = bondLevel(D.B, S.bond[v] ?? 0); at = to; phase(k); app.innerHTML = `<main class="page p-${k}">${f(D, S, v)}</main>`; toTop();
 }
 const UP = { menu: 'home', dex: 'menu', wrong: 'menu', people: 'menu', stat: 'menu', set: 'menu', con: 'dex', who: 'people', mates: 'home', run: 'home' };
 const nav = (fn) => { const was = at; fn(); if (at !== 'home' && was === 'home') history.pushState({ in: 1 }, ''); };
