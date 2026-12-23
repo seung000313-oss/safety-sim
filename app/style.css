@@ -20,12 +20,12 @@ mark{background:none;color:var(--blue);font-weight:700}small{font-size:.875rem}
 .bar{display:flex;align-items:center;gap:8px;min-height:56px}.bar h1{font:700 1.25rem/1.3 var(--head);flex:1}.bar>:last-child:not(h1){margin-left:auto}
 .st{display:inline-flex;gap:2px;color:#b9bfce}.st .ic{width:1rem;height:1rem}.st .on{color:var(--star)}
 .meter{display:block;position:relative;height:8px;background:#cdd3df;overflow:hidden}.meter u,.meter s{position:absolute;inset:0 auto 0 0;background:#93a8b8}.meter s{background:var(--blue)}.bond .meter u{background:var(--blue)}
-.who{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
+.who{display:block;width:100%;height:100%;overflow:visible}.who.face{overflow:hidden}.chibi{overflow:visible}
 .bub{margin:3px;padding:12px 14px;background:var(--paper);box-shadow:var(--box)}.bub b{display:block;font-size:.875rem;color:var(--sub)}
 .warn{color:var(--red)}
 
 /* 첫 화면 */
-.home{min-height:100dvh;display:grid;grid-template-rows:auto auto 1fr;max-width:640px;margin:auto}
+.home{display:grid;grid-template-rows:auto auto 1fr;max-width:640px;margin:auto}
 .home .bar{padding:4px 16px;position:relative;z-index:2}.logo{letter-spacing:-.01em}
 .land{position:relative;overflow:hidden;--sky:#a9d3f0}.home.dawn .land{--sky:#f3d3c6}.home.dusk .land{--sky:#f0ab8c}.home.night .land{--sky:#27305e}.land{background:var(--sky);border-block:3px solid var(--ink)}
 .sky i{position:absolute;top:calc(8% + 7%*var(--k,0));height:12px;width:84px;background:#fff;box-shadow:12px -9px #fff,30px 9px #fff;opacity:.7;animation:drift 70s linear infinite}.sky i:nth-child(2){--k:2;animation-delay:-30s;width:56px}.sky i:nth-child(3){--k:1;animation-delay:-52s}.night .sky i{opacity:.12}
@@ -37,7 +37,7 @@ mark{background:none;color:var(--blue);font-weight:700}small{font-size:.875rem}
 .legal{padding:16px;align-self:end;border-top:1px solid var(--line);color:#626d72;font-size:.75rem;line-height:1.5}.legal p+p{margin-top:4px}
 
 /* 메뉴와 도감 */
-.page{max-width:760px;margin:auto;padding:4px 16px 40px;min-height:100dvh}
+.page{max-width:760px;margin:auto;padding:4px 16px 40px}
 .menu{border-top:1px solid var(--line)}.row{display:flex;width:100%;align-items:center;gap:12px;min-height:60px;padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}.row b{font-weight:600}.row .ic{color:var(--sub)}
 .find{display:flex;align-items:center;gap:12px;margin-bottom:16px;font-variant-numeric:tabular-nums}.find input{flex:1;min-width:0;height:48px;padding:0 14px;border:3px solid var(--ink);border-radius:0;background:var(--paper)}
 .shelf{margin-top:28px}.shelf h2,.sh,.wr h2,.mv h2{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:1.125rem;font-weight:700}.shelf h2{padding-bottom:8px;border-bottom:3px solid var(--z)}.shelf h2 small{font-weight:400;color:var(--sub)}
@@ -71,7 +71,3 @@ mark{background:none;color:var(--blue);font-weight:700}small{font-size:.875rem}
 .role{display:inline-block;margin-left:8px;padding:2px 8px;font-size:.8125rem;font-style:normal;font-weight:700;line-height:1.4;color:#fff;background:var(--blue)}.role.red{background:var(--red)}.role.yellow{background:var(--yel);color:var(--ink)}.job .role{margin:0 8px 0 0}
 
 .lock{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:360px;margin:15vh auto 0;padding:0 24px}.lock label{font-weight:600}.lock input{width:100%;min-width:0;min-height:48px;padding:8px 12px;border:0;background:var(--paper);box-shadow:var(--box);border-radius:0}.lock p{min-height:1.55em}
-/* 홈 화면 앱: 문서 대신 #app이 스크롤해야 상태 표시줄 밑이 흐려지지 않는다 */
-.app,.app body{height:100%;overflow:hidden}.app #app{height:100%;overflow:hidden auto;overscroll-behavior:contain}
-.app body::before{content:"";position:fixed;inset:0 0 auto;height:4px;background:var(--bg);z-index:10;pointer-events:none}
-.app #live{top:0}

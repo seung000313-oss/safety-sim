@@ -1,50 +1,66 @@
-// 하루 근무. 갈림길 다섯 번과 종합 점검 한 번으로 끝난다. 상태는 저장할 수 있는 값으로만 이루어진다.
+// 한 번의 근무. 갈림길 다섯 번과 종합 점검으로 끝난다. 상태는 저장할 수 있는 값으로만 이루어진다.
 import { rng } from './rng.js';
-import { IDS, makeRound, grade } from './games.js';
+import { FIRST, makeRound, grade } from './games.js';
 import { pickOne, stock } from './deck.js';
+import { findSub, inField, pairOf } from './stage.js';
+import { earn, bondLevel } from './bond.js';
 
-const PLAY = IDS.filter((g) => g !== 'essay');
-export function newRun(bank, B, log, tick, { seed, mate, zone = null, concept = null, day = 1 }) {
-  const skill = B.skill[mate] ?? null, max = B.hp + (skill === 'armor' ? 1 : 0);
-  const s = { v: 1, seed: seed >>> 0, rnd: seed >>> 0, mate, skill, zone, concept, day, hp: max, max, hints: B.hints + (skill === 'hint' ? 2 : 0), combo: 0, best: 0, bond: 0, score: 0, step: 0, phase: 'route', opts: [], node: null, log: [], games: [] };
+const has = (B, s, k) => (s.team ?? [s.mate]).some((m) => B.skill[m] === k); // 빨강 위험, 파랑 체력, 노랑 귀띔
+export const fields = (B, s, c) => (s.team ?? []).filter((m) => inField(B.field[m], c)); // 이 문제를 맡은 팀원
+export function newRun(bank, B, log, tick, { seed, mate, team = null, sub = null, zone = null, concept = null, day = 1, avoid = [] }) {
+  const u = sub ? findSub(B, sub) : null, crew = u && u.lv > 1 ? team ?? [mate] : null, me = { mate, team: crew }, max = B.hp + (has(B, me, 'armor') ? 1 : 0);
+  const s = { v: 1, seed: seed >>> 0, rnd: seed >>> 0, mate, skill: B.skill[mate] ?? null, zone: sub ?? zone, concept, day, hp: max, max, hints: (crew ? 0 : B.hints) + (has(B, me, 'hint') ? 2 : 0), combo: 0, best: 0, bond: 0, own: {}, act: [], paid: [], score: 0, step: 0, phase: 'route', opts: [], node: null, log: [], games: [], ...(sub ? { sub, avoid } : {}), ...(crew ? { team: crew, use: Object.fromEntries(crew.map((m) => [m, 2])), gauge: 0 } : {}) };
   return concept ? { ...s, phase: 'play', node: { kind: 'drill', left: 5 }, q: next(bank, B, log, tick, { ...s, node: { kind: 'drill' } }) } : { ...s, opts: route(bank, B, log, tick, s) };
 }
+const plays = (B, s) => (s.sub ? findSub(B, s.sub).games : FIRST), asks = (B, s) => (s.sub ? findSub(B, s.sub).q : B.questions), level = (B, s) => (s.sub ? findSub(B, s.sub).lv : 1);
 // 갈림길에 놀이 두 개와, 두 번째·네 번째에는 휴게소나 위험 작업을 놓는다
 function route(bank, B, log, tick, s) {
-  const r = rng(s.seed + s.step * 7919 + 1), zones = Object.values(B.zonesOf).flat(), fresh = PLAY.filter((g) => !s.games.includes(g) && stock(bank, log, tick, g, s.zone) >= B.questions), games = r.shuffle(fresh.length >= 3 ? fresh : PLAY.filter((g) => stock(bank, {}, 0, g, s.zone) >= B.questions));
+  const PLAY = plays(B, s), Q = asks(B, s), lv = level(B, s), r = rng(s.seed + s.step * 7919 + 1), zones = Object.values(B.zonesOf).flat(), fresh = PLAY.filter((g) => !s.games.includes(g) && stock(bank, log, tick, g, s.zone, lv) >= Q), any = PLAY.filter((g) => g !== s.games.at(-1) && stock(bank, {}, 0, g, s.zone, lv) >= Q), games = r.shuffle(fresh.length >= 3 ? fresh : any.length >= 2 ? any : PLAY);
   if (!s.zone) games.sort((a, b) => stock(bank, log, tick, b) * (0.4 + r.next()) - stock(bank, log, tick, a) * (0.4 + r.next())); // 안 푼 문제가 많은 놀이를 조금 더 자주 낸다
-  const spot = (g) => { const ok = r.shuffle(zones).filter((z) => stock(bank, log, tick, g, z) >= B.questions); return s.zone ?? ok[0] ?? null; };
+  const spot = (g) => { const ok = r.shuffle(zones).filter((z) => stock(bank, log, tick, g, z, lv) >= Q); return s.zone ?? ok[0] ?? null; };
   const out = games.slice(0, 2).map((g) => ({ kind: 'work', game: g, zone: spot(g) }));
   if (s.step % 2 === 1) out.push({ kind: 'rest' }); else if (games[2]) out.push({ kind: 'risk', game: games[2], zone: spot(games[2]) });
   return out;
 }
-function next(bank, B, log, tick, s) {
-  const r = rng(s.rnd + s.log.length * 104729 + s.step * 31 + 5), used = s.log.map((l) => l.id), recent = used.slice(-3).map((id) => bank.byId.get(id)?.c), n = s.node;
-  const games = n.kind === 'boss' ? ['essay'] : n.kind === 'drill' ? r.shuffle(PLAY) : [n.game];
-  for (const game of [...games, 'essay']) for (const zone of [...new Set([n.zone ?? s.zone, s.zone, s.concept ? undefined : null])]) {
-    if (zone === undefined) continue;
-    const got = pickOne(bank, log, tick, { game, zone, concept: s.concept, used, recent: s.concept ? [] : recent, r }); if (got) return { game, ...got };
+function next(bank, B, log, tick, s, skip = []) { // 지난번에 나온 문제는 다른 문제가 다 떨어졌을 때만 낸다
+  const r = rng(s.rnd + s.log.length * 104729 + s.step * 31 + 5 + skip.length * 13), used = [...s.log.map((l) => l.id), ...skip], recent = used.slice(-3).map((id) => bank.byId.get(id)?.c), n = s.node, lv = level(B, s), PLAY = plays(B, s), boss = s.sub ? findSub(B, s.sub).boss : ['essay'];
+  const games = n.kind === 'boss' ? boss : n.kind === 'drill' ? r.shuffle(PLAY) : [n.game], more = lv > 1 ? r.shuffle([...PLAY, ...boss].filter((g) => !games.includes(g))) : ['essay'], areas = [...new Set([n.zone ?? s.zone, s.zone, s.concept ? undefined : null])].filter((z) => z !== undefined);
+  for (const old of s.avoid?.length ? [s.avoid, []] : [[]]) for (const zone of lv > 1 ? areas : [undefined]) for (const game of [...games, ...more]) for (const z of zone === undefined ? areas : [zone]) {
+    if (old.length && z === null && s.zone) continue; const got = pickOne(bank, log, tick, { game, zone: z, concept: s.concept, used: [...used, ...old], recent: s.concept ? [] : recent, r, lv }); if (got) return { game, ...got, ...(lv > 1 ? { lv } : {}) };
   }
   return null;
 }
-export const round = (bank, s) => (s.q ? makeRound(bank, s.q.game, s.q.id, s.q.seed) : null);
+export const round = (bank, s) => (s.q ? makeRound(bank, s.q.game, s.q.id, s.q.seed, s.q.lv) : null);
 export function choose(bank, B, log, tick, s, i) {
   const o = s.opts[i]; if (s.phase !== 'route' || !o) return s;
   if (o.kind === 'rest') return { ...s, hp: Math.min(s.max, s.hp + B.rest), phase: 'rested', node: o };
-  const t = { ...s, node: { ...o, left: B.questions }, phase: 'play', games: [...s.games, o.game] }; return { ...t, q: next(bank, B, log, tick, t) };
+  const t = { ...s, node: { ...o, left: asks(B, s) }, phase: 'play', games: [...s.games, o.game] }; return { ...t, q: next(bank, B, log, tick, t) };
 }
 export function hint(s) { return s.phase === 'play' && s.hints > 0 && !s.hinted ? { ...s, hints: s.hints - 1, hinted: true } : s; }
+export const ready = (bank, B, s, who) => s.phase === 'play' && (s.use?.[who] === 2 || (s.use?.[who] === 1 && fields(B, s, bank.byId.get(s.q.id).c).includes(who))); // 근무마다 한 번, 담당 문제에서는 두 번까지 쓴다
+export function useSkill(bank, B, log, tick, s, who) {
+  if (!ready(bank, B, s, who)) return s; const act = B.act[who], fx = s.fx ?? {}, bonus = fields(B, s, bank.byId.get(s.q.id).c).includes(who) ? 2 : 0;
+  const t = { ...s, act: [...new Set([...(s.act ?? []), who])], use: { ...s.use, [who]: s.use[who] - 1 }, gauge: Math.min(B.gauge, s.gauge + bonus) };
+  if (act === 'heal') return s.hp >= s.max ? s : { ...t, hp: s.hp + 1 };
+  if (act === 'swap') { const q = next(bank, B, log, tick, s, [s.q.id]); return q ? { ...t, q, fx: {}, hinted: false } : s; }
+  return fx[act] ? s : { ...t, fx: { ...fx, [act]: true } };
+}
+export function coop(B, s) { // 두 사람이 함께 쓰는 기술. 짝이 맞으면 틀려도 한 번 더 볼 수 있다
+  if (s.phase !== 'play' || (s.team?.length ?? 0) < 2 || s.gauge < B.gauge) return s; const pair = pairOf(B, s.team);
+  return { ...s, gauge: 0, fx: { ...s.fx, veil: true, cut: true, guard: true, ...(pair ? { retry: true } : {}) } };
+}
 // 답을 내면 채점하고 기록을 남긴다. 기록은 새 log와 tick으로 돌려준다
 export function answer(bank, B, log, tick, s, a) {
   if (s.phase !== 'play' || !s.q) return { s, log, tick, result: null };
-  const x = round(bank, s), score = grade(bank, x, a), ok = score >= B.pass, old = log[s.q.id] ?? [0, 0, 0, false], T = tick + 1;
-  const drill = s.node.kind === 'drill', risk = s.node.kind === 'risk'; let { hp, combo, best, bond } = s, hurt = 0;
-  if (ok) { combo++; best = Math.max(best, combo); bond += (score === 1 ? 3 : 2) * (risk ? B.riskGain : 1); } else {
+  const x = round(bank, s), score = grade(bank, x, a), ok = score >= B.pass, old = log[s.q.id] ?? [0, 0, 0, false], T = tick + 1, fx = s.fx ?? {};
+  if (!ok && fx.retry) { const seed = [1, 2, 3, 4].map((k) => s.q.seed + k).find((v) => makeRound(bank, s.q.game, s.q.id, v, s.q.lv)) ?? s.q.seed; return { s: { ...s, fx: { ...fx, retry: false }, q: { ...s.q, seed } }, log, tick, result: { ok: false, score, retry: true, hurt: 0 } }; }
+  const drill = s.node.kind === 'drill', risk = s.node.kind === 'risk', mine = fields(B, s, bank.byId.get(s.q.id).c).length > 0; let { hp, combo, best } = s, hurt = 0, got = {};
+  if (ok) { combo++; best = Math.max(best, combo); got = earn(B, s, bank.byId.get(s.q.id).c, old[0] > 0 && !old[3]); } else {
     combo = 0;
-    if (!drill) { hurt = risk && s.skill !== 'risky' ? B.riskHurt : 1; }
+    if (!drill && !fx.guard) { hurt = risk && !has(B, s, 'risky') && !mine ? B.riskHurt : 1; }
   }
   hp = Math.max(0, Math.min(s.max, hp - hurt));
-  const n = { ...s, hp, combo, best, bond, score: s.score + Math.round(score * 100), node: { ...s.node, left: s.node.left - 1 }, log: [...s.log, { id: s.q.id, g: s.q.game, s: score }], phase: 'judged', hinted: false };
+  const n = { ...s, hp, combo, best, ...got, act: [], score: s.score + Math.round(score * 100), node: { ...s.node, left: s.node.left - 1 }, log: [...s.log, { id: s.q.id, g: s.q.game, s: score }], phase: 'judged', hinted: false, ...(s.team ? { fx: {}, gauge: ok ? Math.min(B.gauge, s.gauge + 1 + (mine ? 1 : 0) + (risk ? 1 : 0)) : s.gauge } : {}) };
   return { s: n, log: { ...log, [s.q.id]: [old[0] + 1, old[1] + (ok ? 1 : 0), T, ok] }, tick: T, result: { ok, score, hurt } };
 }
 export function advance(bank, B, log, tick, s) {
@@ -57,4 +73,4 @@ export function advance(bank, B, log, tick, s) {
   if (t.step >= B.steps) { const u = { ...t, node: { kind: 'boss', left: B.boss }, phase: 'play' }; return { ...u, q: next(bank, B, log, tick, u) }; }
   return { ...t, phase: 'route', opts: route(bank, B, log, tick, t) };
 }
-export const bondLevel = (B, n) => B.bond.filter((b) => n >= b).length;
+export const faceOf = (B, star, bond) => (star < 3 ? star + 1 : 4 + B.warm.filter((v) => bondLevel(B, bond) >= v).length); // 클리어 창의 표정 1~6. 별 3개부터는 호감도를 본다

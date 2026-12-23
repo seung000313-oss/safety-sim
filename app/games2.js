@@ -55,8 +55,8 @@ VIEW.recall = (host, x, c) => { // 네 장을 외운 뒤 사라진 한 장을 �
 };
 
 VIEW.essay = (host, x, c) => { // 답안지에 직접 쓰고, 채점 결과는 스스로 고칠 수 있다
-  let fix = null; const q = c.q; host.innerHTML = `<form class="g-essay"><div class="sheet">${Array.from({ length: x.lines }, (_, i) => `<label><b>${i + 1}</b><input data-i="${i}" autocomplete="off" spellcheck="false" maxlength="120" aria-label="${i + 1}번 답"></label>`).join('')}</div><button class="btn pri">채점</button></form>`;
-  const f = $('form', host), ins = $$('input', host);
+  let fix = null; const q = c.q; host.innerHTML = `<form class="g-essay"><div class="sheet">${Array.from({ length: x.lines }, (_, i) => `<label><b>${i + 1}</b><input data-i="${i}" autocomplete="off" spellcheck="false" maxlength="120" aria-label="${i + 1}번 답" value="${esc(c.draft[i] ?? '')}"></label>`).join('')}</div><button class="btn pri">채점</button></form>`;
+  const f = $('form', host), ins = $$('input', host); f.addEventListener('input', () => c.keep(ins.map((i) => i.value)));
   f.addEventListener('submit', (e) => {
     e.preventDefault(); if (fix) return c.done({ fix });
     const m = essay(x, ins.map((i) => i.value), q).marks; fix = m.map((v) => v >= 0); f.classList.add('marked'); ins.forEach((i) => { i.readOnly = true; i.blur(); });

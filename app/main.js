@@ -1,76 +1,113 @@
-import { $, $$, esc, icon, live, SEED, loopCount } from './ui.js';
+import { $, $$, esc, icon, live, top, toast, SEED, loopCount } from './ui.js';
 import { index } from '../core/parts.js';
-import { newRun, choose, answer, advance, round, hint, bondLevel } from '../core/run.js';
-import { clean, empty } from '../core/save.js';
+import { newRun, choose, answer, advance, round, hint, useSkill, coop, faceOf } from '../core/run.js';
+import { bondLevel } from '../core/bond.js';
+import { findSub, areas, owned, nextSub, stageOpen, subOpen, settle, pairOf } from '../core/stage.js';
+import { fit, makeRound, grade } from '../core/games.js';
+import { empty } from '../core/save.js';
 import { portrait, chibi, setCast } from './art.js';
-import { siteMap, paint, COLOR, SHORT } from './scene.js';
+import { paint, COLOR, SHORT } from './scene.js';
 import * as K from './book.js';
 import * as P from './play.js';
+import * as U from './stageui.js';
+import * as DB from './store.js';
 import { unlockBank } from './lock.js';
 import { sfx, setSound, unlock } from './audio.js';
 
-const KEY = 'safety-sim:save', app = $('#app'), D = {}; let S, at = 'home', fails = false, line = 0, zone = null, briefed = '';
+const app = $('#app'), D = {}; let S, at = 'home', trail = [], line = 0, briefed = '', shown = 1, pick = [], after = null, offer = null;
 const load = async (f) => { const r = await fetch(`data/${f}.json`); if (!r.ok) throw Error(f); return r.json(); };
 document.documentElement.classList.toggle('app', navigator.standalone === true || matchMedia('(display-mode:standalone)').matches); // 홈 화면에서 연 앱
-const toTop = () => { scrollTo(0, 0); app.scrollTop = 0; };
-const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); fails = false; } catch { fails = true; } };
-const seed = () => SEED ?? crypto.getRandomValues(new Uint32Array(1))[0];
-const phase = (p) => { document.body.dataset.phase = p; };
-const LEGAL = ['개인 학습용으로 만든 비공식 창작물입니다. HoYoverse(COGNOSPHERE)와 「원신」, 한국산업인력공단, 고용노동부, 안전보건공단과 제휴하거나 승인을 받지 않았습니다. 언급한 명칭과 상표는 각 권리자의 것입니다.', '등장인물의 이름과 이야기는 새로 지었고 그림은 이미지 생성 도구로 만들었습니다. 실존 인물이나 다른 작품의 인물이 아닙니다.', '문제와 답은 산업안전기사 실기 응시자 복원 문제와 교재를 정리한 자료이며 저작권은 각 권리자에게 있습니다. 재배포와 상업적 이용을 금합니다. 권리자가 요청하면 삭제합니다.', '공식 정답이 아닙니다. 법령과 고시 개정으로 기준이 달라질 수 있으니 시험과 실무에서는 현행 법령을 확인하십시오. 이 내용을 실제 작업 지시나 안전 조치의 근거로 쓸 수 없으며, 그에 따른 손해를 책임지지 않습니다.', '학습 기록은 이 기기의 브라우저에만 저장되고 외부로 보내지 않습니다. 글꼴: Pretendard, Galmuri (SIL OFL 1.1).'];
+const keep = () => { DB.keep(S); }, seed = () => SEED ?? crypto.getRandomValues(new Uint32Array(1))[0], phase = (p) => { document.body.dataset.phase = p; }, toTop = () => { app.scrollTop = 0; };
+const LEGAL = ['개인 학습용으로 만든 비공식 창작물입니다. HoYoverse(COGNOSPHERE)와 「원신」, 한국산업인력공단, 고용노동부, 안전보건공단과 제휴하거나 승인을 받지 않았습니다. 언급한 명칭과 상표는 각 권리자의 것입니다.', '등장인물의 이름과 이야기는 새로 지었고 그림은 이미지 생성 도구로 만들었습니다. 실존 인물이나 다른 작품의 인물이 아닙니다. 지도의 공장은 실제 시설을 본뜨지 않은 가상의 장소입니다.', '문제와 답은 산업안전기사 실기 응시자 복원 문제와 교재를 정리한 자료이고, 기출 변형과 신유형은 생성 도구로 만들었습니다. 기출의 저작권은 각 권리자에게 있습니다. 재배포와 상업적 이용을 금합니다. 권리자가 요청하면 삭제합니다.', '공식 정답이 아닙니다. 법령과 고시 개정으로 기준이 달라질 수 있으니 시험과 실무에서는 현행 법령을 확인하십시오. 이 내용을 실제 작업 지시나 안전 조치의 근거로 쓸 수 없으며, 그에 따른 손해를 책임지지 않습니다.', '학습 기록은 이 기기의 브라우저에만 저장되고 외부로 보내지 않습니다. 이어하기 링크에는 학습 기록이 들어 있습니다. 글꼴: Pretendard, Galmuri (SIL OFL 1.1).'];
 
-function home() {
-  P.stop(); phase('home'); at = 'home'; const mine = D.B.zonesOf[S.mate], z = mine[(S.day - 1) % mine.length], lv = Object.fromEntries(D.zones.map((v) => [v.id, K.level(K.zoneStat(D, S.log, v))])), p = D.cast[S.mate], got = Object.keys(S.log).length, sky = ['dawn', 'noon', 'dusk', 'night'][(S.day - 1) % 4];
-  app.innerHTML = `<main class="home ${sky}"><header class="bar"><h1 class="logo">산업안전시뮬레이터</h1><button class="btn sm" data-go="menu">${icon('menu')}메뉴</button></header><div class="land"><div class="sky" aria-hidden="true">${'<i></i>'.repeat(3)}</div>${siteMap(lv, z, Object.entries(D.B.zonesOf).map(([k, l]) => [k, l[(S.day - 1) % l.length], k === S.mate]))}</div>
-  <section class="desk"><button class="fig" data-act="talk" aria-label="${p.name}에게 말 걸기">${portrait(S.mate, { name: p.name })}</button><div class="say"><p class="bub" id="talk"><b>${p.name}</b>${esc(p.hi[line % 3])}</p><p class="day"><b>${S.day}일째</b><span>${got} / ${D.bank.items.length}</span></p>${S.run ? '<button class="btn pri" data-act="resume">이어서 근무</button><button class="btn" data-act="new">새 근무</button>' : '<button class="btn pri" data-act="new">출근</button>'}</div></section>${fails ? '<p class="warn">저장 공간이 부족해 기록이 남지 않습니다.</p>' : ''}<footer class="legal">${LEGAL.map((t) => `<p>${t}</p>`).join('')}</footer></main>`; paint(app);
+// 화면 이동. at은 지금 화면, trail은 지나온 화면이다
+const FIND = { menu: K.menu, rules: U.rules, train: U.train, dex: K.dex, wrong: K.wrong, people: K.people, stat: K.stat, load: K.load, set: K.settings, con: K.concept, who: K.person };
+function render() {
+  P.stop(); const [k, v] = at.split(':'); try { sessionStorage.setItem('safety-sim:at', at); } catch { /* 없어도 된다 */ }
+  if (k === 'run') return S.run ? draw() : home(); if (k === 'practice') return practice(v); if (k === 'home') return home();
+  if (k === 'sub') { phase('sub'); const u = findSub(D.B, v); pick = pick.length ? pick.filter((m) => owned(D.B, S.star).includes(m)).slice(0, u.team) : []; if (u.team === 1) pick = [S.mate]; app.innerHTML = `<main class="page p-sub">${U.sub(D, S, v, pick)}</main>`; paint(app); return toTop(); }
+  if (k === 'end' || !FIND[k]) return home(); if (k === 'who') { S.read = { ...S.read, [v]: bondLevel(D.B, S.bond[v] ?? 0) }; } phase(k); app.innerHTML = `<main class="page p-${k}">${FIND[k](D, S, v)}</main>`; toTop();
 }
-function mates(z = null, c = null) { zone = z; phase('mates'); at = 'mates'; app.innerHTML = `<main class="page"><header class="bar"><button class="icb" data-go="home" aria-label="뒤로">${icon('back')}</button><h1>${c ? '함께 풀 동료' : z ? `${SHORT[z]} 근무` : '오늘의 동료'}</h1></header><div class="cast pick">${Object.entries(D.cast).map(([k, p]) => `<button class="pcard" data-mate="${k}" aria-pressed="${k === S.mate}"><div class="pt">${portrait(k, { name: p.name })}</div><b>${p.name}<em class="role ${k}">${p.role}</em></b><small>${D.B.zonesOf[k].map((i) => SHORT[i]).join(' · ')}<br>${p.trait}</small></button>`).join('')}</div></main>`; toTop(); }
-function begin(mate, z, concept = null) { S.mate = mate; S.run = newRun(D.bank, D.B, S.log, S.tick, { seed: seed() + S.tick * (SEED === null ? 0 : 977), mate, zone: z, concept, day: S.day }); briefed = ''; keep(); draw(); }
+function go(to) { if (to === at) return render(); const was = at; if (to === 'home') trail = []; else if (at !== 'end') trail.push(at); at = to; if (to.startsWith('sub:') && !was.startsWith('sub:')) pick = S.team; render(); if (was === 'home' && at !== 'home') history.pushState({ in: 1 }, ''); }
+function back() { const c = $('.cover [data-act=stay]', app); if (c) return c.click(); at = trail.pop() ?? 'home'; if (at === 'run' && !S.run) at = 'home'; render(); }
+addEventListener('popstate', () => { if (at === 'home') return; back(); if (at !== 'home') history.pushState({ in: 1 }, ''); });
+
+function home(stay = false) {
+  phase('home'); at = 'home'; trail = []; const next = nextSub(D.B, S.star); if (S.run?.sub && !stay) shown = findSub(D.B, S.run.sub).stage;
+  app.innerHTML = U.home(D, S, shown, { mate: S.mate, line, next: subOpen(D.B, S.star, next) ? next : '1-1', failed: DB.failed, legal: LEGAL }); paint(app);
+}
+function begin(opt) { S.run = newRun(D.bank, D.B, S.log, S.tick, { seed: seed() + S.tick * (SEED === null ? 0 : 977), day: S.day, ...opt }); S.mate = opt.mate; S.draft = null; briefed = ''; keep(); trail = opt.sub ? ['home', `sub:${opt.sub}`] : trail.filter((v) => v !== 'run'); if (!opt.sub && at !== 'run' && at !== 'end') trail.push(at); at = 'run'; render(); }
+const enter = (id, team) => { S.team = team.length > 1 ? team : S.team; begin({ mate: team[0], team, sub: id, avoid: S.last[id] ?? [] }); };
+const step = () => { S.run = advance(D.bank, D.B, S.log, S.tick, S.run); keep(); draw(); };
 function draw() { // 근무 상태에 맞는 화면 하나를 그린다
   const s = S.run; if (!s) return home(); at = 'run'; toTop();
-  if (s.phase === 'route' || s.phase === 'rested') return route(s); if (s.phase === 'end') return finish(s); if (s.phase === 'judged') { S.run = advance(D.bank, D.B, S.log, S.tick, s); keep(); return draw(); }
-  const x = round(D.bank, s), q = D.bank.byId.get(s.q.id), tag = s.node.kind === 'drill' ? s.log.length : s.step + s.node.kind;
-  const go = () => { phase('play'); $$('.cover', app).forEach((e) => e.remove()); P.start(app, { x, s: S.run, q, B: D.B, bank: D.bank, cast: D.cast, calm: S.set.calm, onHint() { const n = hint(S.run); if (n === S.run) return null; S.run = n; keep(); return n.hints; }, onDone }); };
-  if (briefed === String(tag)) return go(); briefed = String(tag); P.stop(); phase('brief'); app.innerHTML = `<section class="play idle"><header class="bar"><button class="icb" data-act="quit" aria-label="나가기">${icon('back')}</button>${P.hud(s, D.B)}</header></section>`; P.brief(app, { game: x.game, node: s.node, cast: D.cast, onGo: go });
+  if (s.phase === 'route' || s.phase === 'rested') return route(s); if (s.phase === 'end') return finish(s); if (s.phase === 'judged') return step();
+  const x = round(D.bank, s), q = D.bank.byId.get(s.q.id), tag = String(s.node.kind === 'drill' ? s.log.length : s.step + s.node.kind), key = `${s.q.id}:${s.q.seed}`;
+  const play = () => { phase('play'); $$('.cover', app).forEach((e) => e.remove()); P.start(app, { x, s: S.run, q, B: D.B, bank: D.bank, cast: D.cast, calm: S.set.calm, onDone, draft: S.draft?.k === key ? S.draft.a : [], onDraft(a) { S.draft = { k: key, a: a.slice(0, 40).map((v) => v.slice(0, 1200)) }; keep(); }, onHint() { const n = hint(S.run); if (n === S.run) return null; S.run = n; keep(); return n; }, onSkill: skill }); };
+  if (briefed === tag) return play(); briefed = tag; P.stop(); phase('brief'); top(P.hud(s, D.B)); app.innerHTML = '<section class="play idle"></section>'; P.brief(app, { game: x.game, node: s.node, cast: D.cast, team: s.team, onGo: play });
 }
-function onDone(a) {
-  const first = !S.log[S.run.q.id], id = S.run.q.id, r = answer(D.bank, D.B, S.log, S.tick, S.run, a); if (!r.result) return; S.run = r.s; S.log = r.log; S.tick = r.tick; keep(); phase('report'); const h = $('.hp', app)?.parentElement; if (h) { const q = $('.play .bar', app); $('.hp', q).outerHTML = P.hud(r.s, D.B).match(/^<span class="hp".*?<\/span>/s)[0]; }
-  P.verdict(app, { r: r.result, q: D.bank.byId.get(id), s: S.run, cast: D.cast, first, onNext() { S.run = advance(D.bank, D.B, S.log, S.tick, S.run); keep(); draw(); } });
+function skill(who) { // who가 없으면 협동
+  const was = S.run, n = who ? useSkill(D.bank, D.B, S.log, S.tick, was, who) : coop(D.B, was); if (n === was) return null; S.run = n; keep();
+  if (who) return { s: n, who: [who], text: `${D.cast[who].name}: ${U.ACT[D.B.act[who]][0]}`, redraw: n.q.id !== was.q.id ? draw : null }; const pair = pairOf(D.B, was.team), two = pair ?? was.team.slice(0, 2); return { s: n, who: two, text: `${two.map((m) => D.cast[m].name).join(', ')} 협동${pair ? ' 점검, 재점검' : ''}` };
+}
+async function onDone(a) {
+  const id = S.run.q.id, first = !S.log[id], r = answer(D.bank, D.B, S.log, S.tick, S.run, a); if (!r.result) return; S.run = r.s; S.log = r.log; S.tick = r.tick; S.draft = null; keep();
+  if (r.result.retry) { phase('again'); const who = S.run.team.find((m) => D.B.act[m] === 'retry') ?? S.run.team[0]; await P.cutin(app, { who: [who], text: '한 번 더', cast: D.cast }); if (at === 'run' && S.run?.q.id === id) draw(); return; }
+  phase('report'); top(P.hud(r.s, D.B)); P.verdict(app, { r: r.result, q: D.bank.byId.get(id), s: S.run, cast: D.cast, B: D.B, first, onNext: step });
 }
 function route(s) {
-  P.stop(); const p = D.cast[s.mate], rest = s.phase === 'rested'; phase(rest ? 'rested' : 'route');
-  const card = (o, i) => (o.kind === 'rest' ? `<button class="way rest" data-way="${i}">${icon('cup')}<b>휴게소</b><small>체력 +${D.B.rest}</small>${chibi('blue')}</button>` : `<button class="way${o.kind === 'risk' ? ' risk' : ''}" data-way="${i}" style="--z:${COLOR[o.zone] ?? '#7d93ad'}">${icon(o.game)}<b>${P.GAME[o.game][0]}</b><small>${o.zone ? SHORT[o.zone] : '여러 구역'}${o.kind === 'risk' ? ' · 위험 작업' : ''}</small>${o.kind === 'risk' ? chibi('red') : ''}</button>`);
-  app.innerHTML = `<main class="page route"><header class="bar"><button class="icb" data-act="quit" aria-label="나가기">${icon('back')}</button>${P.hud(s, D.B)}</header><ol class="trail" aria-label="근무 ${s.step + 1}/${D.B.steps + 1}">${Array.from({ length: D.B.steps + 1 }, (_, i) => `<li class="${i < s.step ? 'done' : i === s.step ? 'now' : ''}">${i === D.B.steps ? icon('essay') : i === s.step ? chibi(s.mate) : ''}</li>`).join('')}</ol><div class="duo"><div class="fig">${portrait(rest ? 'blue' : s.mate, { mood: rest ? 'happy' : 'talk', name: rest ? D.cast.blue.name : p.name })}</div><p class="bub"><b>${rest ? D.cast.blue.name : p.name}</b>${esc(rest ? D.cast.blue.rest : s.hp <= 2 ? p.bad[0] : p.hi[s.step % 3])}</p></div><div class="ways">${rest ? '<button class="btn pri" data-act="next">다시 근무</button>' : s.opts.map(card).join('')}</div></main>`;
+  P.stop(); const p = D.cast[s.mate], rest = s.phase === 'rested', host = rest ? (s.team ? s.team.find((m) => D.B.skill[m] === 'armor') ?? s.mate : 'blue') : s.mate, h = D.cast[host], word = rest ? h.rest ?? h.good[2] : s.hp <= 2 ? p.bad[0] : p.hi[s.step % 3]; phase(rest ? 'rested' : 'route'); top(P.hud(s, D.B));
+  const card = (o, i) => (o.kind === 'rest' ? `<button class="way rest" data-way="${i}">${icon('cup')}<b>휴게소</b><small>체력 +${D.B.rest}</small>${chibi(s.team ? s.mate : 'blue')}</button>` : `<button class="way${o.kind === 'risk' ? ' risk' : ''}" data-way="${i}" style="--z:${COLOR[o.zone] ?? '#7d93ad'}">${icon(o.game)}<b>${P.GAME[o.game][0]}</b><small>${o.kind === 'risk' ? (s.team?.length > 1 ? '위험 작업 · 2인 1조' : '위험 작업') : s.sub ? P.GAME[o.game][1] : SHORT[o.zone] ?? '여러 구역'}</small>${o.kind === 'risk' ? (s.team ?? ['red']).slice(0, 1).map(chibi).join('') : ''}</button>`);
+  app.innerHTML = `<main class="page route"><ol class="trail" aria-label="근무 ${s.step + 1}/${D.B.steps + 1}">${Array.from({ length: D.B.steps + 1 }, (_, i) => `<li class="${i < s.step ? 'done' : i === s.step ? 'now' : ''}">${i === D.B.steps ? icon('flag') : i === s.step ? chibi(s.mate) : ''}</li>`).join('')}</ol><div class="duo"><div class="fig">${portrait(host, { mood: rest ? 3 : 2, name: h.name })}</div><p class="bub"><b>${h.name}</b>${esc(word)}</p></div><div class="ways">${rest ? '<button class="btn pri" data-act="next">다시 근무</button>' : s.opts.map(card).join('')}</div></main>`;
 }
 function finish(s) {
-  P.stop(); phase('end'); const p = D.cast[s.mate], drill = s.node?.kind === 'drill' || !!s.concept, before = bondLevel(D.B, S.bond[s.mate]), ok = s.log.filter((l) => l.s >= D.B.pass).length;
-  S.bond = { ...S.bond, [s.mate]: S.bond[s.mate] + s.bond }; S.best = Math.max(S.best, s.best); if (!drill) { S.day++; if (s.clear) S.clears++; } S.run = null; keep(); const after = bondLevel(D.B, S.bond[s.mate]);
-  app.innerHTML = `<main class="page end"><header class="bar"><h1>${drill ? '연습 끝' : s.clear ? `${s.day}일째 퇴근` : '조기 퇴근'}</h1></header><div class="duo"><div class="fig">${portrait(s.mate, { mood: s.clear ? 'happy' : 'hurt', name: p.name })}</div><div><p class="bub"><b>${p.name}</b>${esc(p[s.clear ? 'good' : 'bad'][s.log.length % 3])}</p><dl class="nums"><div><dt>맞힘</dt><dd>${ok}<small> / ${s.log.length}</small></dd></div><div><dt>연속</dt><dd>${s.best}</dd></div><div><dt>신뢰도</dt><dd>+${s.bond}</dd></div></dl></div></div>${after > before ? `<p class="unlock">${icon('star')}${p.name} 신뢰도 ${after}${after >= 2 && after <= 4 ? ' · 이야기 해금' : ''}</p>` : ''}<ul class="done">${s.log.map((l) => { const q = D.bank.byId.get(l.id); return `<li class="${l.s >= D.B.pass ? 'ok' : 'no'}"><button data-go="con:${q.c}">${icon(l.s >= D.B.pass ? 'ok' : 'no')}<span>${esc(q.p)}</span></button></li>`; }).join('')}</ul><div class="foot"><button class="btn pri" data-go="home">돌아가기</button></div></main>`;
+  P.stop(); const team = s.team ?? [s.mate], lv = (v) => team.map((m) => bondLevel(D.B, v.bond[m] ?? 0)), was = lv(S), e = settle(D.B, S, s); S = e.S; keep(); const now = lv(S), rose = team.filter((_, i) => now[i] > was[i]); at = 'end'; trail = s.sub ? ['home', `sub:${s.sub}`] : trail; if (e.ev.star === null) return list(s, rose, e.ev);
+  const ev = e.ev, u = findSub(D.B, s.sub), next = nextSub(D.B, S.star), fresh = next !== s.sub && S.star[next] === undefined ? next : null;
+  const leave = () => { if (ev.passed) { shown = Math.min(D.B.stages.length, u.stage + 1); go('home'); toast(u.stage < D.B.stages.length ? `Stage ${u.stage + 1}. ${D.B.stages[u.stage].name} 열림` : 'Stage 5 통과'); } else if (fresh) { at = 'home'; trail = []; go(`sub:${fresh}`); } else go('home'); };
+  after = () => { if (!ev.mate) return leave(); const who = ev.mate; ev.mate = null; phase('join'); U.join(app, { D, who, sfx, onNext: leave }); };
+  const show = () => { phase('clear'); U.clear(app, { D, u, ev, bond: rose, bonds: S.bond, next: fresh || ev.passed, sfx, onNext: () => after(), onAgain: () => { if (ev.mate) return after(); at = 'home'; trail = []; go(`sub:${s.sub}`); }, onList: () => list(s, rose, ev, show) }); }; show();
 }
-function go(to) {
-  if (to === 'home') return home(); P.stop(); const [k, v] = to.split(':'), f = { menu: K.menu, dex: K.dex, wrong: K.wrong, people: K.people, stat: K.stat, set: K.settings, con: K.concept, who: K.person }[k]; if (!f) return home();
-  if (k === 'who') S.read[v] = bondLevel(D.B, S.bond[v] ?? 0); at = to; phase(k); app.innerHTML = `<main class="page p-${k}">${f(D, S, v)}</main>`; toTop();
+function list(s, rose, ev, ret = null) { // 푼 문제. 체력이 다했거나 개념 연습이 끝났을 때는 이 화면으로 끝난다
+  phase('end'); const p = D.cast[s.mate], drill = !!s.concept; top(`<h1>${ret ? '푼 문제' : drill ? '연습 끝' : s.clear ? '퇴근' : '조기 퇴근'}</h1>`);
+  app.innerHTML = `<main class="page end">${ret ? '' : `<div class="duo"><div class="fig">${portrait(s.mate, { mood: s.clear ? 'happy' : 'hurt', name: p.name })}</div><div><p class="bub"><b>${p.name}</b>${esc(p[s.clear ? 'good' : 'bad'][s.log.length % 3])}</p><dl class="nums"><div><dt>맞힘</dt><dd>${ev.ok}<small> / ${ev.all}</small></dd></div><div><dt>연속</dt><dd>${s.best}</dd></div><div><dt>호감도</dt><dd>+${ev.gain[s.mate]}</dd></div></dl></div></div>`}${rose.map((m) => `<p class="unlock">${icon('star')}${D.cast[m].name} 호감도 ${bondLevel(D.B, S.bond[m])}</p>`).join('')}<ul class="done">${s.log.map((l) => { const q = D.bank.byId.get(l.id); return `<li class="${l.s >= D.B.pass ? 'ok' : 'no'}"><details><summary>${icon(l.s >= D.B.pass ? 'ok' : 'no')}<span>${esc(q.p)}</span></summary>${K.model(q)}</details></li>`; }).join('')}</ul><div class="foot">${ret ? '<button class="btn pri" data-k="ret">결과로 돌아가기</button>' : s.sub ? `<button class="btn pri" data-act="retry">다시 도전</button>` : '<button class="btn pri" data-act="back">돌아가기</button>'}</div></main>`; toTop();
+  $('[data-k=ret]', app)?.addEventListener('click', ret);
 }
-const UP = { menu: 'home', dex: 'menu', wrong: 'menu', people: 'menu', stat: 'menu', set: 'menu', con: 'dex', who: 'people', mates: 'home', run: 'home' };
-const nav = (fn) => { const was = at; fn(); if (at !== 'home' && was === 'home') history.pushState({ in: 1 }, ''); };
-addEventListener('popstate', () => { if (at === 'home') return; go(UP[at.split(':')[0]] ?? 'home'); if (at !== 'home') history.pushState({ in: 1 }, ''); });
+let drillN = 0;
+function practice(g) { // 기록을 남기지 않는 연습
+  const lv = D.B.stages.find((st) => [...st.games, ...st.boss, ...st.subs.flatMap((u) => u.boss ?? [])].includes(g))?.id ?? 1, all = fit(D.bank, g).filter((q) => q.p.length < 90 && q.a.length <= 5); let x = null, q = null; for (let i = 0; !x && i < 40; i++) { q = all[(seed() + drillN++ * 37) % all.length]; x = makeRound(D.bank, g, q.id, seed() % 1e6 + drillN, lv); } if (!x) return back();
+  let s = { mate: S.mate, node: { kind: 'train' }, hints: 1, log: [], hp: 5, max: 5, combo: 0, q: { id: q.id } }; phase('brief'); top('<h1>연습</h1>'); app.innerHTML = '<section class="play idle"></section>';
+  P.brief(app, { game: g, node: {}, cast: D.cast, steps: D.howto[g], onGo: () => { phase('play'); P.start(app, { x, s, q, B: D.B, bank: D.bank, cast: D.cast, calm: true, onHint: () => (s = { ...s, hints: 0, hinted: true }), onDone(a) { const v = grade(D.bank, x, a); phase('report'); P.verdict(app, { r: { ok: v >= D.B.pass, score: v, hurt: 0 }, q, s, cast: D.cast, B: D.B, train: true, onNext: () => practice(g) }); } }); } });
+}
+async function restore(text, quiet) { // 링크나 코드에서 기록을 읽는다. 이 기기에 기록이 있으면 어느 쪽을 쓸지 묻는다
+  const v = await DB.parse(text), msg = (t) => { const m = $('#mvmsg'); if (m) m.textContent = t; else toast(t); }; if (!v) { if (!quiet) msg('링크가 올바르지 않습니다. 처음부터 끝까지 복사했는지 확인하십시오.'); return false; }
+  offer = v; if (!DB.worth(S) || JSON.stringify(v) === JSON.stringify(S)) { ACT.take(); return true; } P.stop(); if (at === 'run') home(); $$('.cover', app).forEach((e) => e.remove()); app.insertAdjacentHTML('beforeend', K.choice(D, S, v)); $('[data-act=take]', app).focus(); return true;
+}
+const warm = (k) => { const f = faceOf(D.B, 3, S.bond[k] ?? 0); return f === 4 && !S.bond[k] ? 3 : f; }; // 말을 걸 때의 표정. 호감도를 따른다
 const ACT = {
-  new: () => nav(() => mates()), resume: () => nav(() => { briefed = ''; draw(); }), quit: home, next: () => { S.run = advance(D.bank, D.B, S.log, S.tick, S.run); keep(); draw(); },
-  talk: () => { const p = D.cast[S.mate]; line++; $('#talk').innerHTML = `<b>${p.name}</b>${esc(p.hi[line % 3])}`; live(p.hi[line % 3]); $('.desk .fig').innerHTML = portrait(S.mate, { mood: ['calm', 'talk', 'happy'][line % 3], name: p.name }); },
-  export: () => { const t = $('#code'); t.value = btoa(unescape(encodeURIComponent(JSON.stringify({ ...S, run: null })))); t.select(); $('#mvmsg').textContent = '이 코드를 복사해 다른 기기에 붙여 넣으십시오.'; },
-  import: () => { try { const v = JSON.parse(decodeURIComponent(escape(atob($('#code').value.trim())))); if (v?.v !== 1) throw 0; S = clean(D.bank, D.B, v); setSound(S.set.sound); keep(); $('#mvmsg').textContent = `불러왔습니다. 푼 문제 ${Object.keys(S.log).length}개`; } catch { $('#mvmsg').textContent = '코드가 올바르지 않습니다.'; } },
+  home: () => go('home'), back, resume: () => { briefed = ''; go('run'); }, next: step, depart: () => { const id = at.split(':')[1]; if (pick.length === findSub(D.B, id).team) enter(id, [...pick]); }, retry: () => { const id = trail.at(-1)?.split(':')[1]; at = 'home'; trail = []; go(id ? `sub:${id}` : 'home'); },
+  talk: () => { const p = D.cast[S.mate]; line++; $('#talk').innerHTML = `<b>${p.name}</b>${esc(p.hi[line % 3])}`; live(p.hi[line % 3]); $('.desk .fig').innerHTML = portrait(S.mate, { mood: [warm(S.mate), 2, 3][line % 3], name: p.name }); },
+  save: async () => { const r = await DB.copy(S); if (r.ok) return toast('저장했습니다. 이어하기 링크를 복사했습니다.'); if (at !== 'load') go('load'); const t = $('#code'); t.value = r.text; t.select(); $('#mvmsg').textContent = '저장했습니다. 이 창에서는 자동 복사가 막혀 있습니다. 위 링크를 길게 눌러 복사하십시오.'; },
+  import: () => restore($('#code').value), take: () => { S = offer; offer = null; setSound(S.set.sound); keep(); const n = Object.keys(S.log).length; shown = findSub(D.B, nextSub(D.B, S.star)).stage; go('home'); toast(`불러왔습니다. 푼 문제 ${n}개`); }, stay: () => { offer = null; $$('.cover', app).forEach((e) => e.remove()); },
   wipe: (b) => { if (b.dataset.sure) { S = empty(D.B); keep(); b.textContent = '지웠습니다'; b.disabled = true; } else { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지워집니다'; } },
 };
-app.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-go],[data-act],[data-mate],[data-way],[data-zone],[data-drill],[data-poke]'); if (!b || b.disabled) return; const d = b.dataset; if (d.act !== 'next' || at === 'run') sfx('tap');
-  if (d.go) nav(() => go(d.go)); else if (d.mate) begin(d.mate, zone); else if (d.way) { S.run = choose(D.bank, D.B, S.log, S.tick, S.run, Number(d.way)); keep(); draw(); } else if (d.zone) nav(() => mates(d.zone)); else if (d.drill) begin(S.mate, null, d.drill);
-  else if (d.poke) { const p = D.cast[d.poke]; line++; b.innerHTML = portrait(d.poke, { mood: ['talk', 'happy', 'hurt', 'calm'][line % 4], name: p.name }); $('#talk').textContent = [...p.hi, ...p.good, ...p.bad][line % 9]; } else if (d.act !== 'hint' && d.act !== 'go' && !(d.act === 'next' && S.run?.phase !== 'rested')) ACT[d.act]?.(b);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-go],[data-act],[data-way],[data-drill],[data-poke],[data-stage],[data-solo],[data-pick],[data-train]'); if (!b || b.disabled || !S) return; const d = b.dataset;
+  if (d.act === 'hint' || d.act === 'go' || (d.act === 'next' && S.run?.phase !== 'rested')) return; sfx('tap'); // 문제 화면이 직접 맡는 단추
+  if (d.go) go(d.go); else if (d.way) { S.run = choose(D.bank, D.B, S.log, S.tick, S.run, Number(d.way)); keep(); draw(); } else if (d.drill) begin({ mate: S.mate, concept: d.drill }); else if (d.train) go(`practice:${d.train}`);
+  else if (d.stage) { const n = Number(d.stage); if (n >= 1 && n <= D.B.stages.length) { shown = n; home(true); $(`.turn[data-stage="${n + 1}"]:not(:disabled),.turn`)?.focus({ preventScroll: true }); } } else if (d.solo) { if (at.startsWith('sub:')) enter(at.split(':')[1], [d.solo]); }
+  else if (d.pick) { const u = findSub(D.B, at.split(':')[1]), y = app.scrollTop; pick = pick.includes(d.pick) ? pick.filter((m) => m !== d.pick) : [...pick, d.pick].slice(-u.team); render(); app.scrollTop = y; $(`[data-pick="${d.pick}"]`)?.focus({ preventScroll: true }); }
+  else if (d.poke) { const p = D.cast[d.poke]; line++; const k = line % 9, m = [3, 2, 3, warm(d.poke), warm(d.poke), warm(d.poke), 1, 1, 1][k]; b.innerHTML = portrait(d.poke, { mood: m, name: p.name }); $('#talk').textContent = [...p.hi, ...p.good, ...p.bad][k]; } else ACT[d.act]?.(b);
 });
 app.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.plot')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 app.addEventListener('input', (e) => { if (e.target.id === 'find') { const h = K.find(D, S, e.target.value); $('#found').innerHTML = h; $('#shelf').hidden = !!h; } });
 app.addEventListener('change', (e) => { const k = e.target.dataset?.set; if (k) { S.set = { ...S.set, [k]: e.target.checked }; setSound(S.set.sound); unlock(); keep(); } });
 addEventListener('pointerdown', unlock, { passive: true });
+addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') ?? ''; if (/#s=[zj]/.test(t) && S) { e.preventDefault(); restore(t); } }); // 어느 화면에서든 링크를 붙여 넣으면 복구한다
+const fromLink = async () => { const h = location.hash; if (!h.startsWith('#s=')) return false; history.replaceState(history.state, '', location.pathname + location.search); return restore(h); };
+addEventListener('hashchange', fromLink);
 try {
-  const [bank, zones, cast, B] = await Promise.all([document.body.dataset.lock ? unlockBank(app, document.body.dataset.lock) : load('bank'), ...['zones', 'cast', 'balance'].map(load)]); Object.assign(D, { bank: index(bank), zones, cast, B }); setCast(cast); let raw = null; try { raw = JSON.parse(localStorage.getItem(KEY)); } catch { /* 읽을 수 없으면 새로 시작한다 */ }
-  S = clean(D.bank, B, raw); setSound(S.set.sound); globalThis.__sim = { get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount }; home();
+  const [bank, zones, cast, balance, stages, clips, howto] = await Promise.all([document.body.dataset.lock ? unlockBank(app, document.body.dataset.lock) : load('bank'), ...['zones', 'cast', 'balance', 'stages', 'clips', 'howto'].map(load)]), B = { ...balance, stages }; Object.assign(D, { bank: index(bank, clips), zones, cast, B, howto }); D.bank.area = areas(B); setCast(cast);
+  S = await DB.boot(D); setSound(S.set.sound); globalThis.__sim = { get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount, link: () => DB.copy(S).then((r) => r.text) }; shown = Math.max(...stages.filter((st) => stageOpen(B, S.star, st.id)).map((st) => st.id)); let was = ''; try { was = sessionStorage.getItem('safety-sim:at') ?? ''; } catch { /* 처음 연 창 */ }
+  home(); if (!(await fromLink()) && was === 'run' && S.run) ACT.resume(); // 화면이 저절로 새로고침돼도 하던 문제로 돌아온다
   if ('serviceWorker' in navigator && document.body.dataset.build && location.protocol === 'https:' && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
 } catch (e) { console.error(e); app.innerHTML = '<p class="boot">자료를 불러오지 못했습니다. 새로고침해 주십시오.</p>'; }
