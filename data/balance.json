@@ -1,0 +1,6 @@
+{
+  "hp": 5, "steps": 5, "questions": 3, "boss": 3, "pass": 0.6, "riskHurt": 2, "riskGain": 2, "rest": 2, "hints": 2,
+  "bond": [0, 40, 110, 220, 380],
+  "zonesOf": { "red": ["mach", "lift", "elec"], "blue": ["ppe", "env", "law"], "yellow": ["cons", "chem", "risk"] },
+  "skill": { "red": "risky", "blue": "armor", "yellow": "hint" }
+}

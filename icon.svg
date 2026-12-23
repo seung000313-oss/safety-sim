@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>산업안전기사</title>
+  <rect width="128" height="128" rx="29" fill="#000000"/>
+  <path fill="#FFFFFF" d="M22 81 V71 C22 53 33 38 48 32 L49 44 C49.4 48 55.4 47.6 55 43.5 L54 30 Q53.6 25 59 25 H69 Q74.4 25 74 30 L73 43.5 C72.6 47.6 78.6 48 79 44 L80 32 C95 38 106 53 106 71 V81 Z M20 87 H108 A6 6 0 0 1 108 99 H20 A6 6 0 0 1 20 87 Z"/>
+  <path d="M50 62 L60 72 L79 53" fill="none" stroke="#000000" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

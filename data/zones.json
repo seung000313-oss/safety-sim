@@ -1,0 +1,388 @@
+[
+ {
+  "id": "law",
+  "name": "안전보건관리",
+  "concepts": [
+   {
+    "id": "law.mind",
+    "name": "심리와 학습 이론"
+   },
+   {
+    "id": "law.edu",
+    "name": "안전보건교육"
+   },
+   {
+    "id": "law.committee",
+    "name": "산업안전보건위원회"
+   },
+   {
+    "id": "law.contract",
+    "name": "도급·협의체"
+   },
+   {
+    "id": "law.rule",
+    "name": "안전보건관리규정"
+   },
+   {
+    "id": "law.duty",
+    "name": "관리자 직무와 선임"
+   },
+   {
+    "id": "law.diagnose",
+    "name": "안전보건진단·개선계획"
+   },
+   {
+    "id": "law.cert",
+    "name": "안전인증·자율안전확인"
+   },
+   {
+    "id": "law.hazplan",
+    "name": "유해위험방지계획서"
+   },
+   {
+    "id": "law.etc",
+    "name": "산업안전보건관리비"
+   }
+  ]
+ },
+ {
+  "id": "risk",
+  "name": "재해·예방이론",
+  "concepts": [
+   {
+    "id": "risk.serious",
+    "name": "중대재해와 보고"
+   },
+   {
+    "id": "risk.rate",
+    "name": "재해율 계산"
+   },
+   {
+    "id": "risk.cost",
+    "name": "재해 손실비용"
+   },
+   {
+    "id": "risk.domino",
+    "name": "재해 발생 이론"
+   },
+   {
+    "id": "risk.type",
+    "name": "재해 형태·기인물"
+   },
+   {
+    "id": "risk.system",
+    "name": "시스템 위험 분석"
+   },
+   {
+    "id": "risk.etc",
+    "name": "재해 조사와 통계"
+   }
+  ]
+ },
+ {
+  "id": "ppe",
+  "name": "보호구·표지",
+  "concepts": [
+   {
+    "id": "ppe.sign",
+    "name": "안전보건표지"
+   },
+   {
+    "id": "ppe.helmet",
+    "name": "안전모"
+   },
+   {
+    "id": "ppe.harness",
+    "name": "안전대"
+   },
+   {
+    "id": "ppe.mask",
+    "name": "방진·방독마스크"
+   },
+   {
+    "id": "ppe.eye",
+    "name": "보안경·보안면"
+   },
+   {
+    "id": "ppe.glove",
+    "name": "안전장갑·안전화"
+   },
+   {
+    "id": "ppe.ear",
+    "name": "방음보호구"
+   },
+   {
+    "id": "ppe.suit",
+    "name": "방열복·보호복"
+   },
+   {
+    "id": "ppe.ppecert",
+    "name": "작업별 보호구"
+   },
+   {
+    "id": "ppe.etc",
+    "name": "보호구 구조"
+   }
+  ]
+ },
+ {
+  "id": "mach",
+  "name": "기계·방호",
+  "concepts": [
+   {
+    "id": "mach.press",
+    "name": "프레스·전단기"
+   },
+   {
+    "id": "mach.roller",
+    "name": "롤러기"
+   },
+   {
+    "id": "mach.grind",
+    "name": "연삭기"
+   },
+   {
+    "id": "mach.saw",
+    "name": "목재가공용 둥근톱"
+   },
+   {
+    "id": "mach.drill",
+    "name": "드릴·밀링"
+   },
+   {
+    "id": "mach.lathe",
+    "name": "선반"
+   },
+   {
+    "id": "mach.inject",
+    "name": "사출성형기"
+   },
+   {
+    "id": "mach.robot",
+    "name": "산업용 로봇"
+   },
+   {
+    "id": "mach.boiler",
+    "name": "보일러·압력용기"
+   },
+   {
+    "id": "mach.point",
+    "name": "기계의 위험점"
+   },
+   {
+    "id": "mach.failsafe",
+    "name": "방호장치와 안전설계"
+   }
+  ]
+ },
+ {
+  "id": "lift",
+  "name": "양중·하역",
+  "concepts": [
+   {
+    "id": "lift.rope",
+    "name": "와이어로프·달기구"
+   },
+   {
+    "id": "lift.tower",
+    "name": "타워크레인"
+   },
+   {
+    "id": "lift.mobile",
+    "name": "이동식 크레인"
+   },
+   {
+    "id": "lift.crane",
+    "name": "크레인·호이스트"
+   },
+   {
+    "id": "lift.liftcar",
+    "name": "리프트·승강기"
+   },
+   {
+    "id": "lift.fork",
+    "name": "지게차"
+   },
+   {
+    "id": "lift.conv",
+    "name": "컨베이어"
+   },
+   {
+    "id": "lift.vehicle",
+    "name": "차량계 하역운반기계"
+   },
+   {
+    "id": "lift.load",
+    "name": "중량물·하역"
+   }
+  ]
+ },
+ {
+  "id": "elec",
+  "name": "전기·용접",
+  "concepts": [
+   {
+    "id": "elec.static",
+    "name": "정전기"
+   },
+   {
+    "id": "elec.elcb",
+    "name": "누전차단기·접지"
+   },
+   {
+    "id": "elec.live",
+    "name": "충전전로 작업"
+   },
+   {
+    "id": "elec.outage",
+    "name": "정전작업"
+   },
+   {
+    "id": "elec.shock",
+    "name": "감전"
+   },
+   {
+    "id": "elec.exproof",
+    "name": "방폭구조"
+   },
+   {
+    "id": "elec.arc",
+    "name": "교류아크용접"
+   },
+   {
+    "id": "elec.gasweld",
+    "name": "가스용접·용단"
+   },
+   {
+    "id": "elec.pole",
+    "name": "전주·배선"
+   }
+  ]
+ },
+ {
+  "id": "chem",
+  "name": "화공·밀폐",
+  "concepts": [
+   {
+    "id": "chem.confined",
+    "name": "밀폐공간"
+   },
+   {
+    "id": "chem.psm",
+    "name": "공정안전보고서"
+   },
+   {
+    "id": "chem.special",
+    "name": "특수화학설비"
+   },
+   {
+    "id": "chem.msds",
+    "name": "MSDS·화학물질"
+   },
+   {
+    "id": "chem.fire",
+    "name": "화재·소화"
+   },
+   {
+    "id": "chem.blast",
+    "name": "폭발"
+   },
+   {
+    "id": "chem.class",
+    "name": "위험물 분류"
+   },
+   {
+    "id": "chem.purge",
+    "name": "퍼지·안전거리"
+   },
+   {
+    "id": "chem.etc",
+    "name": "점화원과 단위공정"
+   }
+  ]
+ },
+ {
+  "id": "env",
+  "name": "작업환경·인간공학",
+  "concepts": [
+   {
+    "id": "env.human",
+    "name": "인간공학"
+   },
+   {
+    "id": "env.dust",
+    "name": "분진·석면·국소배기"
+   },
+   {
+    "id": "env.noise",
+    "name": "소음·진동"
+   },
+   {
+    "id": "env.rad",
+    "name": "방사선·유해광선"
+   },
+   {
+    "id": "env.heat",
+    "name": "온열·조명"
+   },
+   {
+    "id": "env.bio",
+    "name": "유해인자·건강관리"
+   },
+   {
+    "id": "env.etc",
+    "name": "설비 배치"
+   }
+  ]
+ },
+ {
+  "id": "cons",
+  "name": "건설·추락",
+  "concepts": [
+   {
+    "id": "cons.scaffold",
+    "name": "비계"
+   },
+   {
+    "id": "cons.plank",
+    "name": "작업발판·통로"
+   },
+   {
+    "id": "cons.net",
+    "name": "낙하물·추락 방호망"
+   },
+   {
+    "id": "cons.rail",
+    "name": "안전난간·개구부"
+   },
+   {
+    "id": "cons.form",
+    "name": "거푸집·동바리"
+   },
+   {
+    "id": "cons.dig",
+    "name": "굴착·흙막이"
+   },
+   {
+    "id": "cons.tunnel",
+    "name": "터널·발파"
+   },
+   {
+    "id": "cons.pile",
+    "name": "항타기·항발기"
+   },
+   {
+    "id": "cons.steel",
+    "name": "철골"
+   },
+   {
+    "id": "cons.demol",
+    "name": "해체·지붕"
+   },
+   {
+    "id": "cons.fall",
+    "name": "추락 재해"
+   }
+  ]
+ }
+]

@@ -1,0 +1,33 @@
+export const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const keyed = (s) => esc(s).replace(/\[([^\]]+)\]/g, '<mark>$1</mark>'); // 핵심어 강조
+export const live = (t) => { $('#live').textContent = t; };
+export const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const ln = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
+const I = {
+  back: `<path d="M15 5l-7 7 7 7" ${ln}/>`, menu: `<path d="M4 7h16M4 12h16M4 17h10" ${ln}/>`, close: `<path d="M6 6l12 12M18 6L6 18" ${ln}/>`, ok: `<path d="M5 13l5 5 9-11" ${ln}/>`, no: `<path d="M6 6l12 12M18 6L6 18" ${ln}/>`,
+  book: `<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11" ${ln}/>`, redo: `<path d="M5 12a7 7 0 1 1 2 5M5 18v-5h5" ${ln}/>`, people: `<circle cx="9" cy="8" r="3.500" ${ln}/><path d="M3 20c0-5 12-5 12 0M16 5a3.500 3.500 0 0 1 0 6.500M18 15c2 .6 3 2 3 5" ${ln}/>`,
+  chart: `<path d="M5 20V11M12 20V5M19 20v-6" ${ln}/>`, gear: `<path d="M4 7h9M17 7h3M4 17h3M11 17h9" ${ln}/><circle cx="15" cy="7" r="2.200" ${ln}/><circle cx="9" cy="17" r="2.200" ${ln}/>`, bulb: `<path d="M9 18h6M10 21h4M8.500 15C5 12 6 4 12 4s7 8 3.500 11z" ${ln}/>`, lock: `<rect x="5" y="11" width="14" height="9" rx="2" ${ln}/><path d="M8 11V8a4 4 0 0 1 8 0v3" ${ln}/>`,
+  up: `<path d="M12 19V5M6 11l6-6 6 6" ${ln}/>`, down: `<path d="M12 5v14M6 13l6 6 6-6" ${ln}/>`, left: `<path d="M19 12H5M11 6l-6 6 6 6" ${ln}/>`, right: `<path d="M5 12h14M13 6l6 6-6 6" ${ln}/>`,
+  heart: '<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1.500A4 4 0 0 1 20 9c0 6-8 11-8 11z" fill="currentColor"/>', star: '<path d="M12 3l2.700 5.800 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.300-.8z" fill="currentColor"/>', cup: `<path d="M5 9h12v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM17 10h2a2 2 0 0 1 0 5h-2M9 3v3M13 3v3" ${ln}/>`, alert: `<path d="M12 4l9 16H3zM12 10v5M12 17.500v.1" ${ln}/>`,
+  // 놀이 그림
+  climb: `<path d="M5 21V3M19 21V3M5 8h14M5 15h14M5 15L19 8" ${ln}/>`, crane: `<path d="M4 21V4h16M4 9l5-5M16 4v6M14 14h4v4h-4zM16 10v4" ${ln}/>`, gauge: `<path d="M4 17a8.500 8.500 0 1 1 16 0M12 15l4-6" ${ln}/><circle cx="12" cy="15" r="1.500" fill="currentColor"/>`, belt: `<path d="M3 15h18M7 8h6v7H7z" ${ln}/><circle cx="6" cy="18.500" r="1.800" ${ln}/><circle cx="12" cy="18.500" r="1.800" ${ln}/><circle cx="18" cy="18.500" r="1.800" ${ln}/>`,
+  wire: `<path d="M4 6h3c6 0 4 12 10 12h3M4 18h3M17 6h3" ${ln}/><circle cx="4" cy="6" r="1.500" fill="currentColor"/><circle cx="20" cy="18" r="1.500" fill="currentColor"/>`, letters: `<rect x="3" y="7" width="8" height="10" rx="1.500" ${ln}/><rect x="13" y="7" width="8" height="10" rx="1.500" ${ln}/><path d="M7 10v4M17 10v4M15.500 12h3" ${ln}/>`, radio: `<rect x="6" y="8" width="11" height="13" rx="2" ${ln}/><path d="M9 8V3M9 12h5M9 15h5M19 6a4 4 0 0 0-4-3" ${ln}/>`,
+  flash: `<path d="M3 9h7l4-3v12l-4-3H3zM17 9l4-2M17 12h4M17 15l4 2" ${ln}/>`, recall: `<rect x="3" y="4" width="7" height="7" rx="1.500" ${ln}/><rect x="14" y="4" width="7" height="7" rx="1.500" ${ln}/><rect x="3" y="14" width="7" height="7" rx="1.500" ${ln}/><path d="M15.500 15.500a2 2 0 1 1 2.500 2v1.500M18 21v.1" ${ln}/>`, patrol: `<path d="M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z" ${ln}/><circle cx="12" cy="10" r="2" ${ln}/>`,
+  fire: `<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2.500-6 1.500 1 2 2 2 3 1-2 1.500-5 1.500-8z" ${ln}/>`, essay: `<path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h4" ${ln}/>`,
+};
+export const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${I[n]}</svg>`;
+export const stars = (n) => `<span class="st" role="img" aria-label="별 3개 중 ${n}개">${[1, 2, 3].map((i) => icon('star', i <= n ? 'on' : '')).join('')}</span>`;
+
+const Q = new URLSearchParams(location.search);
+export const PACE = Math.max(1, Math.min(20, Number(Q.get('pace')) || 1)), SEED = Q.has('seed') ? Number(Q.get('seed')) >>> 0 : null;
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 시계는 하나만 둔다. 화면이 가려지면 멈춘다
+const loops = new Set(); let last = 0;
+export const loop = (fn) => { loops.add(fn); return () => loops.delete(fn); };
+export const loopCount = () => loops.size;
+requestAnimationFrame(function tick(t) { const dt = Math.min(0.05, (t - last) / 1000) * PACE; last = t; if (!document.hidden) for (const f of [...loops]) if (loops.has(f)) f(dt); requestAnimationFrame(tick); });
+export function anim(node, frames, ms, opt = {}) { // 움직임. 끝나면 이어서 진행한다
+  if (!node?.animate) return Promise.resolve();
+  return node.animate(frames, { duration: Math.max(1, (still() ? 1 : ms) / PACE), easing: 'ease-out', fill: 'forwards', ...opt }).finished.catch(() => {});
+}
