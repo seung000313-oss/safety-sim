@@ -1,5 +1,5 @@
 /* 개념서. 화면과 인쇄본(tools/pdf.mjs)이 함께 쓴다 */
-.gpart{margin-top:28px}.gpart h2{font-size:1.125rem;display:grid;gap:2px;padding-bottom:8px;border-bottom:3px solid var(--ink)}.gpart h2 small{font-weight:400;color:var(--sub)}
+.gpart{margin-top:28px}.gph{display:flex;align-items:end;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:3px solid var(--ink)}.gpart h2{font-size:1.125rem;display:grid;gap:2px}.gall{margin-top:16px}.gpart h2 small{font-weight:400;color:var(--sub)}
 .p-guide .row b{flex:1;min-width:0}.p-guide .row small{color:var(--sub);font-variant-numeric:tabular-nums}.no{min-width:32px;color:var(--blue);font-weight:700;font-variant-numeric:tabular-nums}.wide{width:100%}.gi{min-height:52px}
 .row .rd{color:var(--blue)}body[data-phase=guide] #ttl h1{font-family:inherit}
 .gname{font-size:1.375rem;line-height:1.35;padding-top:8px}.gintro{padding:8px 0 16px;color:var(--sub)}.glist{margin-top:16px;border-top:1px solid var(--line)}a.btn{color:inherit;text-decoration:none}
@@ -18,3 +18,4 @@ html:has(.printing),.printing{background:#fff}.printing{font-size:10pt;line-heig
 .printing .film{float:right;width:150pt;margin:7pt 0 6pt 12pt;padding:2pt}.printing .film img{display:block;width:100%;image-rendering:pixelated}.printing .film figcaption{font-size:8pt}
 .printing .tw{overflow:hidden;border-width:1pt}.printing .tw table{font-size:9pt;min-width:0}.printing .tw th,.printing .tw td{padding:3pt 5pt}.printing tr,.printing .gl li,.printing .gsay,.printing .gkey,.printing .gmix{break-inside:avoid}.printing .gp{break-after:avoid}.printing .gl{display:block}.printing .gl li+li{margin-top:2pt}.printing .gl li{padding-left:14pt}
 .printing .gsay{grid-template-columns:52pt 1fr;clear:both}.printing .gf{height:52pt}.printing .gsay .bub{margin:6pt 0 0;padding:5pt 8pt;box-shadow:none;border:1pt solid var(--ink)}.printing .gkey,.printing .gmix{padding:5pt 8pt;background:#f1f4f9}.printing small,.printing .glaw,.printing .bub b,.printing .gkey b,.printing .gmix b{font-size:8.5pt}
+.printing .cover1{break-after:page;padding-top:60mm}.printing .cover1 h1{font-size:28pt;line-height:1.3;margin-bottom:14pt}.printing .cover1 li{display:flex;gap:12pt;padding:4pt 0;border-bottom:.5pt solid var(--line2)}.printing .cover1 b{min-width:28pt;color:var(--blue)}.printing .gart+.ph{break-before:page}
