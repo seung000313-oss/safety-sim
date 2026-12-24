@@ -12,7 +12,7 @@ VIEW.cipher = (host, x, c) => { // 넣은 말의 글자마다 단서가 돌아�
   host.innerHTML = `<form class="g-cipher">${x.cue ? `<p class="cue">${esc(x.cue)}</p>` : ''}<div class="rows"></div><ul class="keyl"><li><i class="k2"></i>맞음</li><li><i class="k1"></i>소리 일부</li><li><i class="k0"></i>다른 자리</li></ul><p class="tellme" role="status"></p><div class="put">${field(`${n}글자 답`, 16)}<button class="btn pri">입력</button></div></form>`;
   const f = $('form', host), inp = $('input', host), say = $('.tellme', host);
   const draw = () => { $('.rows', host).innerHTML = Array.from({ length: x.tries }, (_, r) => { const t = said[r] ? [...norm(said[r])] : [], k = t.length ? clue(x.key, said[r]) : []; return `<div class="cr${r === said.length ? ' at' : ''}">${Array.from({ length: n }, (_, i) => `<b class="${k[i] === undefined ? '' : `k${k[i] < 0 ? 'x' : k[i]}`}">${esc(t[i] ?? '')}</b>`).join('')}</div>`; }).join(''); };
-  const end = async (good, v) => { busy = true; inp.readOnly = true; draw(); if (!good) say.textContent = `답: ${x.key}`; c.sfx(good ? 'good' : 'bad'); c.face(good ? 'happy' : 'hurt'); await c.wait(1.2); c.done({ v, tries: said.length }); };
+  const end = async (good, v) => { busy = true; inp.readOnly = true; draw(); if (!good) say.textContent = `답: ${x.key}`; c.hit(good); c.face(good ? 'happy' : 'hurt'); await c.wait(1.2); c.done({ v, tries: said.length }); };
   f.addEventListener('submit', (e) => {
     e.preventDefault(); if (busy) return; const v = norm(inp.value); if (v.length !== n) { say.textContent = `${n}글자로 씁니다.`; shake(inp); return; }
     said.push(v); inp.value = ''; if (v === x.key) return end(true, v); if (said.length >= x.tries) return end(false, v); c.sfx('miss'); c.face('hint'); say.textContent = `${x.tries - said.length}번 남음`; draw(); c.keep(said);
@@ -32,7 +32,7 @@ VIEW.cross = (host, x, c) => { // 낱말을 고르고 답을 넣는다. 겹치�
   host.addEventListener('click', async (e) => {
     if (busy) return; const t = e.target.closest('.tab'), k = e.target.closest('.cc')?.dataset.k; if (t) return pick(Number(t.dataset.i)); if (k) { const l = spots.flatMap((s, i) => (s.includes(k) ? [i] : [])); return pick(l.find((i) => i > at) ?? l[0]); }
     if (!e.target.closest('.send')) return; if (norm(inp.value) && !full(at) && !put()) return; busy = true; inp.readOnly = true; const got = x.words.map((_, i) => word(i)), good = got.every((v, i) => v === x.words[i].key); draw();
-    x.words.forEach((w, i) => { if (got[i] !== w.key) spots[i].forEach((s, j) => { if (cell.get(s) !== w.key[j]) { const b = $(`.cc[data-k="${s}"]`, host); $('b', b).textContent = w.key[j]; b.classList.add('no'); } }); }); $$('.cc:not(.no)', host).forEach((b) => b.classList.add('ok')); c.sfx(good ? 'good' : 'bad'); c.face(good ? 'happy' : 'hurt'); await c.wait(1.6); c.done(got);
+    x.words.forEach((w, i) => { if (got[i] !== w.key) spots[i].forEach((s, j) => { if (cell.get(s) !== w.key[j]) { const b = $(`.cc[data-k="${s}"]`, host); $('b', b).textContent = w.key[j]; b.classList.add('no'); } }); }); $$('.cc:not(.no)', host).forEach((b) => b.classList.add('ok')); c.hit(good); c.face(good ? 'happy' : 'hurt'); await c.wait(1.6); c.done(got);
   }); draw();
 };
 
@@ -41,7 +41,7 @@ VIEW.fix = (host, x, c) => { // 틀린 줄을 고르고 바른 값을 쓴다
   const f = $('form', host), inp = $('input', host), L = $$('.ln', host), btn = $('.put .btn', host); inp.value = c.draft[1] ?? '';
   const draw = () => { L.forEach((l, i) => l.setAttribute('aria-pressed', i === at)); inp.placeholder = at < 0 ? '틀린 줄을 고릅니다' : `${at + 1}번 줄의 바른 값`; inp.disabled = at < 0; btn.disabled = busy || at < 0 || !norm(inp.value); }, keep = () => c.keep([at, inp.value]);
   f.addEventListener('click', (e) => { const l = e.target.closest('.ln'); if (!l || busy) return; at = Number(l.dataset.i); c.sfx('tap'); draw(); focus(inp); keep(); }); inp.addEventListener('input', () => { draw(); keep(); });
-  f.addEventListener('submit', async (e) => { e.preventDefault(); if (busy || btn.disabled) return; busy = true; inp.readOnly = true; draw(); const bad = x.items.findIndex((o) => !o.ok), good = c.grade({ i: at, v: inp.value }) === 1; L[bad].classList.add(at === bad ? 'ok' : 'no'); if (at !== bad) L[at].classList.add('miss'); $('span', L[bad]).insertAdjacentHTML('beforeend', `<em>${esc(x.items[bad].key)}</em>`); c.sfx(good ? 'good' : 'bad'); c.face(good ? 'happy' : 'hurt'); await c.wait(1.3); c.done({ i: at, v: inp.value }); }); draw();
+  f.addEventListener('submit', async (e) => { e.preventDefault(); if (busy || btn.disabled) return; busy = true; inp.readOnly = true; draw(); const bad = x.items.findIndex((o) => !o.ok), good = c.grade({ i: at, v: inp.value }) === 1; L[bad].classList.add(at === bad ? 'ok' : 'no'); if (at !== bad) L[at].classList.add('miss'); $('span', L[bad]).insertAdjacentHTML('beforeend', `<em>${esc(x.items[bad].key)}</em>`); c.hit(good); c.face(good ? 'happy' : 'hurt'); await c.wait(1.3); c.done({ i: at, v: inp.value }); }); draw();
 };
 
 VIEW.explain = (host, x, c) => { // 수습생에게 설명한다. 빠뜨린 것은 한 번 되묻는다
@@ -61,7 +61,7 @@ VIEW.explain = (host, x, c) => { // 수습생에게 설명한다. 빠뜨린 것�
 VIEW.clip = (host, x, c) => { // 작업 영상을 보고 답 셋을 고른다
   const on = new Set(c.draft.map(Number).filter((i) => x.items[i])); let busy = false; host.innerHTML = `<div class="g-clip">${film(x.clip)}<div class="form2">${x.items.map((o, i) => `<button class="ln" data-i="${i}" aria-pressed="false"><b>${i + 1}</b><span>${esc(o.t)}</span></button>`).join('')}</div><button class="btn pri send" disabled></button></div>`;
   film.play(host, c); const L = $$('.ln', host), btn = $('.send', host), draw = () => { L.forEach((l, i) => l.setAttribute('aria-pressed', on.has(i))); btn.disabled = busy || on.size !== 3; btn.textContent = `제출 ${on.size} / 3`; };
-  host.addEventListener('click', async (e) => { const l = e.target.closest('.ln'); if (busy) return; if (l) { const i = Number(l.dataset.i); if (on.has(i)) on.delete(i); else if (on.size < 3) on.add(i); else return shake(btn); c.sfx('tap'); c.keep([...on]); return draw(); } if (!e.target.closest('.send') || btn.disabled) return; busy = true; draw(); const good = [...on].every((i) => x.items[i].ok); L.forEach((k, i) => { if (x.items[i].ok) k.classList.add('ok'); else if (on.has(i)) k.classList.add('no'); }); c.sfx(good ? 'good' : 'bad'); c.face(good ? 'happy' : 'hurt'); await c.wait(1.2); c.done([...on]); }); draw();
+  host.addEventListener('click', async (e) => { const l = e.target.closest('.ln'); if (busy) return; if (l) { const i = Number(l.dataset.i); if (on.has(i)) on.delete(i); else if (on.size < 3) on.add(i); else return shake(btn); c.sfx('tap'); c.keep([...on]); return draw(); } if (!e.target.closest('.send') || btn.disabled) return; busy = true; draw(); const good = [...on].every((i) => x.items[i].ok); L.forEach((k, i) => { if (x.items[i].ok) k.classList.add('ok'); else if (on.has(i)) k.classList.add('no'); }); c.hit(good); c.face(good ? 'happy' : 'hurt'); await c.wait(1.2); c.done([...on]); }); draw();
 };
 
 VIEW.video = (host, x, c) => { host.innerHTML = `<div class="g-video">${film(x.clip)}<div class="write"></div></div>`; film.play(host, c); VIEW.essay($('.write', host), x, c); }; // 작업형: 영상을 보며 답안지에 쓴다

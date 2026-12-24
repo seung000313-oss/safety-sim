@@ -1,4 +1,6 @@
 let ctx = null, on = true;
+export const context = () => ctx;
+let hear = null; export const onSfx = (fn) => { hear = fn; }; // 효과음이 날 때 배경 음악을 낮추게 알린다
 export const setSound = (v) => { on = v; if (ctx) (v ? ctx.resume() : ctx.suspend()); };
 export function unlock() { // iOS는 첫 터치 안에서만 소리를 켤 수 있다
   if (!on) return;
@@ -34,6 +36,10 @@ function noise(dur, gain) {
   play(s, gain, dur);
 }
 const SFX = {
+  boom: () => { tone(90, 34, 0.5, 0.5); noise(0.3, 0.16); },
+  alarm: () => { for (const d of [0, 260, 520]) setTimeout(() => ctx && on && tone(d % 520 ? 660 : 880, d % 520 ? 640 : 860, 0.2, 0.1, 'square'), d); },
+  whistle: () => { tone(2100, 2300, 0.3, 0.08, 'triangle'); },
+  click: () => { tone(1500, 500, 0.04, 0.16, 'square'); tone(240, 120, 0.09, 0.25); },
   tap: () => tone(520, 640, 0.07, 0.08),
   good: () => tone(660, 990, 0.16, 0.16, 'triangle'),
   bad: () => { tone(220, 110, 0.28, 0.22, 'square'); },
@@ -51,4 +57,5 @@ const SFX = {
   miss: () => tone(260, 160, 0.2, 0.14, 'triangle'),
   win: () => { tone(523, 784, 0.2, 0.16, 'triangle'); setTimeout(() => ctx && on && tone(784, 1046, 0.35, 0.16, 'triangle'), 170); },
 };
-export const sfx = (name) => { if (on && ctx && ctx.state === 'running') SFX[name]?.(); };
+const LOUD = ['good', 'bad', 'thud', 'boom', 'alarm', 'crack', 'win', 'win2', 'whistle', 'click'];
+export const sfx = (name) => { if (on && ctx && ctx.state === 'running' && SFX[name]) { if (LOUD.includes(name)) hear?.(); SFX[name](); } };

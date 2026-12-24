@@ -32,8 +32,10 @@ export function numberFoils(key, n, r, lv = 1, tail = '') { // 단위는 두고 
   }
   return [...out.values()].filter((t) => t !== key);
 }
+export const MADE = ['기출 변형', '신유형']; // 회차가 없는 문제의 출처. 빌드할 때 번호로 줄이고 index가 되돌린다
 export function index(items, clip = {}) { // clip: 개념마다 보여 줄 작업 영상. 문제은행을 한 번 훑어 찾아보기를 만든다
   const byId = new Map(), terms = [], byConcept = new Map();
+  items = items.map((q) => (typeof q.y === 'number' ? { ...q, y: [MADE[q.y]] } : q));
   for (const q of items) {
     const p = parts(q); byId.set(q.id, { ...q, parts: p });
     (byConcept.get(q.c) ?? byConcept.set(q.c, []).get(q.c)).push(q.id);

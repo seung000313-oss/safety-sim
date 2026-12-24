@@ -15,12 +15,14 @@ import * as G from './guide.js';
 import * as Tale from '../core/story.js';
 import * as DB from './store.js';
 import { unlockBank } from './lock.js';
-import { sfx, setSound, unlock } from './audio.js';
+import { sfx, setSound, unlock, onSfx } from './audio.js';
+import { setFx } from './fx.js';
+import { music, setMusic, duck, playing } from './bgm.js';
 
 const app = $('#app'), D = {}; let S, at = 'home', trail = [], line = 0, briefed = '', shown = 1, pick = [], after = null, offer = null, fresh = false; // fresh: 새 판을 내려받아 다시 열기만 하면 되는 상태
 const load = async (f) => { const r = await fetch(`data/${f}.json`); if (!r.ok) throw Error(f); return r.json(); };
 document.documentElement.classList.toggle('app', navigator.standalone === true || matchMedia('(display-mode:standalone)').matches); // 홈 화면에서 연 앱
-const keep = () => { DB.keep(S); }, seed = () => SEED ?? crypto.getRandomValues(new Uint32Array(1))[0], phase = (p) => { document.body.dataset.phase = p; }, toTop = () => { app.scrollTop = 0; };
+const keep = () => { DB.keep(S); }, seed = () => SEED ?? crypto.getRandomValues(new Uint32Array(1))[0], TUNE = { story: null, taleend: null, clear: 'home', join: 'home', end: 'home', route: 'work', rested: 'work', report: null, again: null }, phase = (p) => { document.body.dataset.phase = p; if (TUNE[p] === null) return; if (p === 'play' || p === 'brief') return music(at === 'run' && ['boss', 'risk'].includes(S.run?.node?.kind) ? 'hard' : 'work'); music(TUNE[p] ?? 'home'); }, toTop = () => { app.scrollTop = 0; };
 const LEGAL = ['개인 학습용으로 만든 비공식 창작물입니다. HoYoverse(COGNOSPHERE)와 「원신」, 한국산업인력공단, 고용노동부, 안전보건공단과 제휴하거나 승인을 받지 않았습니다. 언급한 명칭과 상표는 각 권리자의 것입니다.', '등장인물의 이름과 이야기는 새로 지었고 그림은 이미지 생성 도구로 만들었습니다. 실존 인물이나 다른 작품의 인물이 아닙니다. 지도의 공장은 실제 시설을 본뜨지 않은 가상의 장소입니다.', '문제와 답은 산업안전기사 실기 응시자 복원 문제와 교재를 정리한 자료이고, 기출 변형과 신유형은 생성 도구로 만들었습니다. 기출의 저작권은 각 권리자에게 있습니다. 재배포와 상업적 이용을 금합니다. 권리자가 요청하면 삭제합니다.', '공식 정답이 아닙니다. 법령과 고시 개정으로 기준이 달라질 수 있으니 시험과 실무에서는 현행 법령을 확인하십시오. 이 내용을 실제 작업 지시나 안전 조치의 근거로 쓸 수 없으며, 그에 따른 손해를 책임지지 않습니다.', '학습 기록은 이 기기의 브라우저에만 저장되고 외부로 보내지 않습니다. 이어하기 링크에는 학습 기록이 들어 있습니다. 글꼴: Pretendard, Galmuri (SIL OFL 1.1).'];
 
 // 화면 이동. at은 지금 화면, trail은 지나온 화면이다
@@ -50,6 +52,7 @@ function story(id, done = back) { // 이야기 한 편. 한 줄 넘길 때마다
   T.play(app, { D, id, get: () => S, sfx, next: () => put(Tale.next(D.B, S, id)), choose: (i) => put(Tale.choose(D.B, S, id, i)), skip: () => put(Tale.skip(D.B, S, id)), onEnd() { if (id.startsWith('m-')) { phase('join'); return U.join(app, { D, who: id.slice(2), sfx, onNext: done }); } phase('taleend'); app.innerHTML = `<main class="page p-taleend">${T.end(D, S, id, was)}</main>`; paint(app); sfx('win'); toTop(); } });
 }
 function begin(opt) { S.run = newRun(D.bank, D.B, S.log, S.tick, { seed: seed() + S.tick * (SEED === null ? 0 : 977), day: S.day, ...opt }); S.mate = opt.mate; S.draft = null; briefed = ''; keep(); trail = opt.sub ? ['home', `sub:${opt.sub}`] : trail.filter((v) => v !== 'run'); if (!opt.sub && at !== 'run' && at !== 'end') trail.push(at); at = 'run'; render(); }
+const loud = () => { setSound(S.set.sound); setMusic(S.set.sound && S.set.music); }; // 소리를 끄면 음악도 꺼진다
 const enter = (id, team) => { S.team = team.length > 1 ? team : S.team; begin({ mate: team[0], team, sub: id, avoid: S.last[id] ?? [] }); };
 const step = () => { S.run = advance(D.bank, D.B, S.log, S.tick, S.run); keep(); draw(); };
 function draw() { // 근무 상태에 맞는 화면 하나를 그린다
@@ -110,7 +113,7 @@ const ACT = {
   tale: (b) => { at = 'tales'; go(`story:${b.dataset.id}`); },
   save: async () => { const r = await DB.copy(S); if (r.ok) return toast('저장했습니다. 이어하기 링크를 복사했습니다.'); if (at !== 'load') go('load'); const t = $('#code'); t.value = r.text; t.select(); $('#mvmsg').textContent = '저장했습니다. 이 창에서는 자동 복사가 막혀 있습니다. 위 링크를 길게 눌러 복사하십시오.'; },
   refresh: async () => { toast('새 판을 확인하고 있습니다.'); keep(); await Promise.race([newest(), new Promise((ok) => setTimeout(ok, 15000))]); location.reload(); },
-  import: () => restore($('#code').value), take: () => { S = offer; offer = null; setSound(S.set.sound); keep(); const n = Object.keys(S.log).length; shown = findSub(D.B, nextSub(D.B, S.star)).stage; go('home'); toast(`불러왔습니다. 푼 문제 ${n}개`); }, stay: () => { offer = null; $$('.cover', app).forEach((e) => e.remove()); },
+  import: () => restore($('#code').value), take: () => { S = offer; offer = null; loud(); keep(); const n = Object.keys(S.log).length; shown = findSub(D.B, nextSub(D.B, S.star)).stage; go('home'); toast(`불러왔습니다. 푼 문제 ${n}개`); }, stay: () => { offer = null; $$('.cover', app).forEach((e) => e.remove()); },
   wipe: (b) => { if (b.dataset.sure) { S = empty(D.B); keep(); b.textContent = '지웠습니다'; b.disabled = true; } else { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지워집니다'; } },
 };
 let tap = { t: -1e9, x: 0, y: 0, at: '' };
@@ -129,14 +132,14 @@ document.addEventListener('click', (e) => {
 });
 app.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.plot,.veil mark')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 app.addEventListener('input', (e) => { if (e.target.id === 'find') { const h = K.find(D, S, e.target.value); $('#found').innerHTML = h; $('#shelf').hidden = !!h; } if (e.target.id === 'gfind') { const h = G.find(S, e.target.value); $('#gfound').innerHTML = h; $('#gshelf').hidden = !!h; } });
-app.addEventListener('change', (e) => { const k = e.target.dataset?.set; if (k) { S.set = { ...S.set, [k]: e.target.checked }; setSound(S.set.sound); unlock(); keep(); } });
+app.addEventListener('change', (e) => { const k = e.target.dataset?.set; if (k) { S.set = { ...S.set, [k]: e.target.checked }; loud(); unlock(); keep(); } });
 addEventListener('pointerdown', unlock, { passive: true });
 addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') ?? ''; if (/#s=[zj]/.test(t) && S) { e.preventDefault(); restore(t); } }); // 어느 화면에서든 링크를 붙여 넣으면 복구한다
 const fromLink = async () => { const h = location.hash; if (!h.startsWith('#s=')) return false; history.replaceState(history.state, '', location.pathname + location.search); return restore(h); };
 addEventListener('hashchange', fromLink);
 try {
-  const [bank, zones, cast, balance, stages, clips, howto, tales, meet] = await Promise.all([document.body.dataset.lock ? unlockBank(app, document.body.dataset.lock) : load('bank'), ...['zones', 'cast', 'balance', 'stages', 'clips', 'howto', 'story', 'meet'].map(load)]), B = { ...balance, stages, story: tales, meet }; Object.assign(D, { bank: index(bank, clips), zones, cast, B, howto }); D.bank.area = areas(B); setCast(cast);
-  S = await DB.boot(D); setSound(S.set.sound); globalThis.__sim = { get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount, link: () => DB.copy(S).then((r) => r.text) }; shown = Math.max(...stages.filter((st) => stageOpen(B, S.star, st.id)).map((st) => st.id)); let was = ''; try { was = sessionStorage.getItem('safety-sim:at') ?? ''; } catch { /* 처음 연 창 */ }
+  const [bank, zones, cast, balance, stages, clips, howto, tales, meet, fx] = await Promise.all([document.body.dataset.lock ? unlockBank(app, document.body.dataset.lock) : load('bank'), ...['zones', 'cast', 'balance', 'stages', 'clips', 'howto', 'story', 'meet', 'fx'].map(load)]), B = { ...balance, stages, story: tales, meet }; Object.assign(D, { bank: index(bank, clips), zones, cast, B, howto }); D.bank.area = areas(B); setCast(cast);
+  S = await DB.boot(D); setFx(fx); onSfx(duck); loud(); globalThis.__sim = { music: playing, get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount, link: () => DB.copy(S).then((r) => r.text) }; shown = Math.max(...stages.filter((st) => stageOpen(B, S.star, st.id)).map((st) => st.id)); let was = ''; try { was = sessionStorage.getItem('safety-sim:at') ?? ''; } catch { /* 처음 연 창 */ }
   home(); if (!(await fromLink())) { if (was === 'run' && S.run) ACT.resume(); else if (was.startsWith('story:') && S.tale[was.slice(6)]?.now) { go('tales'); go(was); } else if (was.startsWith('guide')) { go('menu'); if (was !== 'guide') go('guide'); go(was); } } // 화면이 저절로 새로고침돼도 하던 문제나 이야기로 돌아온다
   if ('serviceWorker' in navigator && document.body.dataset.build && location.protocol === 'https:' && !/claude/.test(location.hostname)) watch(navigator.serviceWorker);
 } catch (e) { console.error(e); app.innerHTML = '<p class="boot">자료를 불러오지 못했습니다. 새로고침해 주십시오.</p>'; }

@@ -14,7 +14,7 @@ VIEW.permit = (host, x, c) => { // 허가서의 틀린 줄에 반려 표시를 �
   host.addEventListener('click', async (e) => {
     const l = e.target.closest('.ln'); if (busy) return;
     if (l) { const i = Number(l.dataset.i); if (on.has(i)) on.delete(i); else on.add(i); c.sfx('thud'); c.keep([...on]); return draw(); }
-    if (!e.target.closest('.send') || btn.disabled) return; busy = true; draw(); const good = x.items.every((o, i) => on.has(i) !== o.ok); L.forEach((k, i) => k.classList.add(x.items[i].ok ? (on.has(i) ? 'no' : 'pass') : on.has(i) ? 'ok' : 'no')); c.sfx(good ? 'good' : 'bad'); c.face(good ? 'happy' : 'hurt'); await c.wait(1.1); c.done([...on]);
+    if (!e.target.closest('.send') || btn.disabled) return; busy = true; draw(); c.sfx('boom'); c.quake(); const good = x.items.every((o, i) => on.has(i) !== o.ok); L.forEach((k, i) => k.classList.add(x.items[i].ok ? (on.has(i) ? 'no' : 'pass') : on.has(i) ? 'ok' : 'no')); c.hit(good); c.face(good ? 'happy' : 'hurt'); await c.wait(1.1); c.done([...on]);
   }); draw();
 };
 
@@ -27,7 +27,7 @@ VIEW.safe = (host, x, c) => { // 다이얼을 돌려 답을 맞춘다. 틀리면
     if (b) { const i = Number(b.dataset.i), n = x.dials[i].opts.length; v[i] = (v[i] + Number(b.dataset.d) + n) % n; c.sfx('tick'); draw(); anim(O[i], [{ transform: `translateX(${Number(b.dataset.d) * 14}px)`, opacity: 0.4 }, { transform: 'none', opacity: 1 }], 120, { fill: 'none' }); return c.keep([tries, ...v]); }
     if (!e.target.closest('.open')) return; const ok = x.dials.filter((d, i) => d.opts[v[i]].ok).length, good = ok === x.dials.length;
     if (!good && tries < x.tries) { tries++; c.sfx('miss'); c.face('hint'); say.textContent = `${x.dials.length}개 가운데 ${ok}개 맞음. ${left()}`; shake($('.door', host)); return c.keep([tries, ...v]); }
-    busy = true; $$('.dl', host).forEach((d, i) => { const r = x.dials[i].opts; d.classList.add(r[v[i]].ok ? 'ok' : 'no'); if (!r[v[i]].ok) O[i].textContent = r.find((o) => o.ok).t; }); $('.door', host).classList.toggle('opened', good); say.textContent = good ? '열림' : `${ok}개 맞음`; c.sfx(good ? 'good' : 'bad'); c.face(good ? 'happy' : 'hurt'); await c.wait(1.1); c.done({ v, tries });
+    busy = true; $$('.dl', host).forEach((d, i) => { const r = x.dials[i].opts; d.classList.add(r[v[i]].ok ? 'ok' : 'no'); if (!r[v[i]].ok) O[i].textContent = r.find((o) => o.ok).t; }); $('.door', host).classList.toggle('opened', good); if (good) c.dust($('.door', host), 'steam', 18); say.textContent = good ? '열림' : `${ok}개 맞음`; c.hit(good); c.face(good ? 'happy' : 'hurt'); await c.wait(1.1); c.done({ v, tries });
   });
 };
 
@@ -42,7 +42,7 @@ VIEW.report = (host, x, c) => { // 낱말 조각을 골라 보고서의 빈칸�
     if (b && !b.disabled) { v[at] = Number(b.dataset.c); L[at].classList.remove('no'); free(); c.sfx('thud'); draw(); return c.keep([tries, ...v.map((n) => n ?? '')]); }
     if (!e.target.closest('.send') || btn.disabled) return; const ok = x.lines.map((k, i) => x.chips[v[i]] === k.key), good = ok.every(Boolean);
     if (!good && tries < x.tries) { tries++; c.sfx('miss'); c.face('hint'); say.textContent = `틀린 칸 ${ok.filter((k) => !k).length}개. 한 번 더 고칠 수 있습니다.`; shake($('.form2', host)); return c.keep([tries, ...v]); }
-    busy = true; draw(); L.forEach((k, i) => { k.classList.add(ok[i] ? 'ok' : 'no'); if (!ok[i]) $('i', k).textContent = x.lines[i].key; }); c.sfx(good ? 'good' : 'bad'); c.face(good ? 'happy' : 'hurt'); await c.wait(1.1); c.done({ v: v.map((n) => x.chips[n]), tries });
+    busy = true; draw(); L.forEach((k, i) => { k.classList.add(ok[i] ? 'ok' : 'no'); if (!ok[i]) $('i', k).textContent = x.lines[i].key; }); c.hit(good); c.face(good ? 'happy' : 'hurt'); await c.wait(1.1); c.done({ v: v.map((n) => x.chips[n]), tries });
   }); free(); draw();
 };
 
@@ -54,6 +54,6 @@ VIEW.pipe = (host, x, c) => { // 관을 돌려 밸브에서 답 탱크까지 잇
   const draw = () => { F = flow(x, rot.map((r) => r % 4)); P.forEach((p, i) => { $('g', p).style.transform = `rotate(${turn[i] * 90}deg)`; p.classList.toggle('wet', F.wet.has(i)); }); $$('.ends span,.tanks li', host).forEach((e) => e.classList.toggle('on', F.out.includes(Number(e.dataset.k)))); btn.disabled = busy || F.out.length !== 1; btn.textContent = F.out.length > 1 ? '한 탱크에만 이으세요' : F.out.length ? `${F.out[0] + 1}번 탱크로 밸브 열기` : '밸브 열기'; };
   host.addEventListener('click', async (e) => {
     const b = e.target.closest('.pc'); if (busy) return; if (b) { const i = Number(b.dataset.i); rot[i] = (rot[i] + 1) % 4; turn[i]++; c.sfx('tick'); draw(); return c.keep(rot); }
-    if (!e.target.closest('.open') || btn.disabled) return; busy = true; const k = F.out[0], good = x.opts[k].ok; draw(); $('.g-pipe', host).classList.add('run'); c.sfx('high'); await c.wait(0.7); $$('.tanks li', host).forEach((l, i) => { if (x.opts[i].ok) l.classList.add('ok'); else if (i === k) l.classList.add('no'); }); c.sfx(good ? 'good' : 'bad'); c.face(good ? 'happy' : 'hurt'); await c.wait(0.9); c.done(k);
+    if (!e.target.closest('.open') || btn.disabled) return; busy = true; const k = F.out[0], good = x.opts[k].ok; draw(); $('.g-pipe', host).classList.add('run'); c.sfx('high'); await c.wait(0.7); c.dust($(`.ends [data-k="${k}"]`, host), 'drop'); c.quake(); $$('.tanks li', host).forEach((l, i) => { if (x.opts[i].ok) l.classList.add('ok'); else if (i === k) l.classList.add('no'); }); c.hit(good); c.face(good ? 'happy' : 'hurt'); await c.wait(0.9); c.done(k);
   }); draw();
 };

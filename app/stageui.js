@@ -1,4 +1,5 @@
 // 스테이지 화면: 첫 화면, 소 스테이지 안내와 편성, 클리어 창, 새 동료, 클리어 조건, 연습 목록
+import { F, bits, shake, pop, flash } from './fx.js';
 import { $, esc, icon, stars, top, loop, live, still, PACE } from './ui.js';
 import { portrait } from './art.js';
 import { stageMap, plotArt } from './map2.js';
@@ -32,15 +33,15 @@ export function sub(D, S, id, pick) {
   <h2 class="sh">클리어 조건</h2>${cond(D, u, best)}${m ? `<p class="prize">${mine.includes(u.mate) ? `${portrait(u.mate, { face: true })}<span>${m.name} 합류함</span>` : `<i class="shade">${portrait(u.mate, { face: true })}</i><span>처음 통과하면 새 동료가 합류합니다</span>`}</p>` : ''}
   ${open ? `<h2 class="sh">${solo ? '동료를 고르면 시작합니다' : `동료 ${u.team}명`}${solo ? '' : `<small>${pick.length} / ${u.team}</small>`}</h2>${solo ? '' : '<p class="tip2">위험, 안전, 주의를 한 명씩 넣으면 위험 작업 보호, 체력 1칸, 귀띔 2번을 모두 받습니다. 담당 문제를 맞히면 협동 게이지가 2배로 찹니다.</p>'}<div class="cast team">${(deep ? [...mine].sort((a, b) => fit(D, b, u) - fit(D, a, u)) : mine).map(card).join('')}</div>${solo ? '' : `<div class="foot"><button class="btn pri" data-act="depart"${pick.length === u.team ? '' : ' disabled'}>근무 시작</button></div>`}` : `<p class="lockrow">${icon('lock')}${u.i ? `${u.stage}-${u.i}을 통과하면 열립니다` : `Stage ${u.stage - 1}에서 별 ${D.B.star.pass}개와 구역마다 별 1개 이상을 모으면 열립니다`}</p>`}`;
 }
-export function type(root, sel, text) { // 대사를 한 글자씩 찍는다. 누르면 바로 다 보인다
-  const e = $(sel, root); let n = 0, done = false; const end = () => { if (done) return; done = true; off(); e.textContent = text; }, off = loop((dt) => { n += dt * 26; if (!e.isConnected) return off(); e.textContent = text.slice(0, Math.floor(n)); if (n >= text.length) end(); }); e.setAttribute('aria-label', text); if (still()) end(); return end;
+export function type(root, sel, text, { slow = 1, hold = 0 } = {}) { // 대사를 한 글자씩 찍는다. 누르면 바로 다 보인다
+  const e = $(sel, root); let n = -26 * hold, done = false; const end = () => { if (done) return; done = true; off(); e.textContent = text; }, off = loop((dt) => { n += dt * 26 * (n < 0 ? 1 : slow); if (!e.isConnected) return off(); e.textContent = text.slice(0, Math.max(0, Math.floor(n))); if (n >= text.length) end(); }); e.setAttribute('aria-label', text); if (still()) end(); return end;
 }
 export function clear(root, { D, u, ev, bond, bonds, onList, onNext, onAgain, onMap, next, sfx }) { // 동료가 나와 결과를 말하는 창
   const who = ev.team[ev.all % ev.team.length], p = D.cast[who], n = ev.star, mood = faceOf(D.B, n, bonds[who]), say = p.clear[mood - 1]; top(`<h1>${u.id} ${u.name}</h1>`);
   root.innerHTML = `<section class="clear n${n}" style="--z:${p.tint};--c:${p.color}"><div class="band" aria-hidden="true"></div><div class="actor">${portrait(who, { mood, name: p.name })}</div>${ev.team.length > 1 ? `<div class="mates2">${ev.team.filter((m) => m !== who).map((m) => portrait(m, { mood: faceOf(D.B, n, bonds[m]), face: true, name: D.cast[m].name })).join('')}</div>` : ''}
   <header><p>${n === 3 ? '무결점 완료' : '근무 완료'}</p><div class="big3" role="img" aria-label="별 3개 중 ${n}개">${[1, 2, 3].map((i) => `<span class="${i <= n ? 'on' : ''}" style="--i:${i}">${icon('star')}</span>`).join('')}</div><p class="tl2">${ev.ok} / ${ev.all} 정답${ev.was !== null && ev.was > n ? ` · 최고 기록 별 ${ev.was}개` : ''}</p></header>
   <div class="talkbox"><b>${p.name}</b><p id="line"></p><small>${n < 3 ? `별 ${n + 1}개까지 ${need(D.B, ev.all, n + 1) - ev.ok}문제` : '건물 완공'} · <span class="got">호감도 ${ev.team.map((m) => `<span${bond.includes(m) ? ' class="up"' : ''}>${D.cast[m].name} +${ev.gain[m]}${bond.includes(m) ? '↑' : ''}</span>`).join('')}</span></small><div class="acts"><button class="btn" data-k="list">푼 문제</button><button class="btn" data-k="again">다시</button><button class="btn pri" data-k="next">${ev.mate ? '계속' : next ? '다음' : '지도'}</button></div></div></section>`;
-  const end = type(root, '#line', say); live(`별 ${n}개. ${say}`); for (let i = 1; i <= n; i++) setTimeout(() => { if ($('.clear', root)) sfx(i === 3 ? 'win2' : 'thud'); }, (400 + i * 340) / PACE); if (!n) sfx('miss');
+  const end = type(root, '#line', say); live(`별 ${n}개. ${say}`); for (let i = 1; i <= n; i++) setTimeout(() => { const box = $('.clear', root); if (!box) return; const p = bits(box), at = $(`.big3 span:nth-child(${i})`, box); sfx(i === 3 ? 'win2' : 'thud'); p.at(at, 'spark', F.bits.star); shake($('header', box), F.shake.star); pop(at, 1.3); if (i === 3) { flash(box); p.burst(box.clientWidth * 0.25, 0, 'paper', F.bits.party); p.burst(box.clientWidth * 0.75, 0, 'paper', F.bits.party); } }, (400 + i * 340) / PACE); if (!n) sfx('miss');
   $('.clear', root).addEventListener('click', (e) => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return end(); ({ list: onList, again: onAgain, next: onNext ?? onMap })[k](); });
   $('[data-k=next]', root).focus({ preventScroll: true });
 }
