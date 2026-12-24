@@ -1,5 +1,6 @@
 // 저장값은 아는 칸만 골라 새로 만든다. 이상한 값은 버리고 나머지는 살린다.
 import { IDS, makeRound } from './games.js';
+import { FX } from './run.js';
 import { findSub, owned } from './stage.js';
 import { carry } from './bond.js';
 import { cleanTale } from './story.js';
@@ -19,11 +20,12 @@ function cleanRun(bank, B, r) {
   const game = (o) => ['work', 'risk'].includes(o?.kind) && IDS.includes(o.game) || ['rest', 'boss', 'drill'].includes(o?.kind), int = (v, hi) => Number.isInteger(v) && v >= 0 && v <= hi, spot = (z) => z == null || !!findSub(B, z) || Object.values(B.zonesOf).flat().includes(z);
   if (!int(r.hp, 9) || !int(r.max, 9) || !int(r.step, B.steps) || !int(r.hints, 9) || !int(r.bond, 1e4) || !int(r.combo, 1e3) || !int(r.best, 1e3) || !int(r.score, 1e6) || !int(r.day, 1e5) || !int(r.seed, 2 ** 32) || !int(r.rnd, 2 ** 32)) return null;
   if (!Array.isArray(r.opts) || !r.opts.every((o) => game(o) && spot(o.zone)) || r.opts.length > 3 || !Array.isArray(r.games) || !r.games.every((g) => IDS.includes(g)) || !Array.isArray(r.log) || !r.log.every((l) => bank.byId.has(l?.id) && IDS.includes(l.g) && l.s >= 0 && l.s <= 1)) return null;
-  if (r.skill !== B.skill[r.mate] || !spot(r.zone) || (r.concept && !bank.byConcept.has(r.concept)) || (r.phase === 'route' && !r.opts.length)) return null;
+  if (!spot(r.zone) || (r.concept && !bank.byConcept.has(r.concept)) || (r.phase === 'route' && !r.opts.length)) return null;
   if (['play', 'judged'].includes(r.phase) && (!game(r.node) || !spot(r.node.zone) || !int(r.node.left, 9) || !r.q || (r.q.lv !== undefined && !int(r.q.lv, 9)) || !makeRound(bank, r.q.game, r.q.id, r.q.seed, r.q.lv))) return null;
   if (r.sub !== undefined && (!findSub(B, r.sub) || !Array.isArray(r.avoid) || !r.avoid.every((id) => typeof id === 'string'))) return null;
   if (r.sub !== undefined && findSub(B, r.sub).lv > 1 && !r.team) return null;
-  if (r.team !== undefined && (!Array.isArray(r.team) || !r.team.length || r.team.length > 4 || r.team[0] !== r.mate || new Set(r.team).size !== r.team.length || !r.team.every((m) => Object.hasOwn(B.skill, m) && int(r.use?.[m], 9)) || !int(r.gauge, B.gauge) || (r.fx !== undefined && !Object.entries(obj(r.fx)).every(([k, v]) => ['veil', 'cut', 'guard', 'retry'].includes(k) && typeof v === 'boolean')))) return null;
+  if (r.team !== undefined && (!Array.isArray(r.team) || !r.team.length || r.team.length > 4 || r.team[0] !== r.mate || new Set(r.team).size !== r.team.length || !r.team.every((m) => Object.hasOwn(B.skill, m) && int(r.use?.[m], 9)) || !int(r.gauge, B.gauge))) return null;
+  if (r.fx !== undefined && !Object.entries(obj(r.fx)).every(([k, v]) => FX.includes(k) && typeof v === 'boolean') || r.used !== undefined && !(Array.isArray(r.used) && r.used.length <= 2 && r.used.every((k) => ['again', 'save'].includes(k)))) return null;
   const all = r.team ?? [r.mate], names = (l) => Array.isArray(l) && l.length <= 4 && l.every((m) => all.includes(m)); if (r.own === undefined) r = { ...r, bond: 0, own: {}, act: [], paid: [] }; // 예전 기준으로 하던 근무
   if (!names(r.act) || !names(r.paid) || !Object.entries(obj(r.own)).every(([m, v]) => all.includes(m) && int(v, 1e3))) return null;
   return JSON.parse(JSON.stringify(r));

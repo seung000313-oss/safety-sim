@@ -1,7 +1,7 @@
 // 메뉴 안의 화면: 도감, 오답, 인물, 기록, 설정
 import { esc, keyed, icon, stars, top as bar } from './ui.js';
 import { owned } from '../core/stage.js';
-import { ACT, fieldNames, mateCard } from './stageui.js';
+import { fieldNames, mateCard } from './stageui.js';
 import { portrait } from './art.js';
 import { stars as grade, past } from '../core/deck.js';
 import { bondLevel } from '../core/bond.js';
@@ -29,9 +29,9 @@ export function wrong(D, S) {
 }
 export function people(D, S) { const mine = owned(D.B, S.star); return `${top(`인물 ${mine.length} / ${Object.keys(D.cast).length}`)}<div class="cast team">${mine.map((k) => mateCard(D, k, `호감도 ${bondLevel(D.B, S.bond[k])}`, false, `data-go="who:${k}"`)).join('')}${D.B.stages.flatMap((st) => st.subs).filter((u) => u.mate && !mine.includes(u.mate)).map((u) => `<div class="pcard shut2"><div class="pt shade">${portrait(u.mate)}</div><b>${u.id}</b><small>처음 통과하면 합류</small></div>`).join('')}</div>`; }
 export function person(D, S, k) {
-  const p = D.cast[k]; if (!p || !owned(D.B, S.star).includes(k)) return people(D, S); const n = bondLevel(D.B, S.bond[k]), next = D.B.bond[n], role = { 위험: 'red', 안전: 'blue' }[p.role] ?? 'yellow', [act, does] = ACT[D.B.act[k]];
+  const p = D.cast[k]; if (!p || !owned(D.B, S.star).includes(k)) return people(D, S); const n = bondLevel(D.B, S.bond[k]), next = D.B.bond[n], role = { 위험: 'red', 안전: 'blue' }[p.role] ?? 'yellow', [act, does] = p.act;
   return `${top(p.name)}<div class="who1"><button class="fig" data-poke="${k}" aria-label="말 걸기">${portrait(k, { name: p.name })}</button><div class="info"><p class="job"><em class="role ${role}">${p.role}</em>${p.job} · ${p.from}</p><p id="talk" class="bub">${esc(p.hi[0])}</p><p class="bond"><b>호감도 ${n}</b><i class="meter"><u style="width:${next ? pct(S.bond[k] - D.B.bond[n - 1], next - D.B.bond[n - 1]) : 100}%"></u></i><small>${next ? `${S.bond[k]} / ${next}` : '최고'}</small></p></div></div>
-  <dl class="spec"><div><dt>${p.role}</dt><dd>${p.trait}</dd></div><div><dt>${act}</dt><dd>${does}. 근무마다 한 번, 담당 문제에서는 두 번까지 씁니다. Stage 2부터 쓸 수 있습니다.</dd></div><div><dt>담당</dt><dd>${esc(fieldNames(D, k).join(', '))}</dd></div></dl>
+  <dl class="spec"><div><dt>특성</dt><dd>${p.trait}. 함께 근무하면 늘 적용됩니다.</dd></div><div><dt>${act}</dt><dd>${does}. 근무마다 한 번, 담당 문제에서는 두 번까지 씁니다. Stage 2부터 쓸 수 있습니다.</dd></div><div><dt>담당</dt><dd>${esc(fieldNames(D, k).join(', '))}</dd></div></dl>
   <div class="eps">${p.ep.map(([t, l], i) => (n >= i + 2 ? `<details class="ep"><summary>${esc(t)}</summary>${l.map((v) => `<p>${esc(v)}</p>`).join('')}</details>` : `<p class="lockrow">${icon('lock')}이야기: 호감도 ${i + 2}</p>`)).join('')}</div>`;
 }
 export function stat(D, S) {

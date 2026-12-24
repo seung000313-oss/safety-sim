@@ -11,6 +11,7 @@ import * as K from './book.js';
 import * as P from './play.js';
 import * as U from './stageui.js';
 import * as T from './storyui.js';
+import { startHtml, recentHtml } from './start.js';
 import * as G from './guide.js';
 import * as Tale from '../core/story.js';
 import * as DB from './store.js';
@@ -28,7 +29,7 @@ const LEGAL = ['개인 학습용으로 만든 비공식 창작물입니다. HoYo
 // 화면 이동. at은 지금 화면, trail은 지나온 화면이다
 const FIND = { menu: K.menu, rules: U.rules, train: U.train, dex: K.dex, wrong: K.wrong, people: K.people, stat: K.stat, load: K.load, set: K.settings, con: K.concept, who: K.person, tales: T.list };
 function render() {
-  P.stop(); T.stop(); G.stop(); const [k, v] = at.split(':'); try { sessionStorage.setItem('safety-sim:at', at); } catch { /* 없어도 된다 */ }
+  $('#top').inert = false; P.stop(); T.stop(); G.stop(); const [k, v] = at.split(':'); try { sessionStorage.setItem('safety-sim:at', at); } catch { /* 없어도 된다 */ }
   if (k === 'run') return S.run ? draw() : home(); if (k === 'practice') return practice(v); if (k === 'home') return home(); if (k === 'story') return story(v); if (k === 'guide') return guide(v);
   if (k === 'sub') { phase('sub'); const u = findSub(D.B, v); pick = pick.length ? pick.filter((m) => owned(D.B, S.star).includes(m)).slice(0, u.team) : []; if (u.team === 1) pick = [S.mate]; app.innerHTML = `<main class="page p-sub">${U.sub(D, S, v, pick)}</main>`; paint(app); return toTop(); }
   if (k === 'end' || !FIND[k]) return home(); if (k === 'who') { S.read = { ...S.read, [v]: bondLevel(D.B, S.bond[v] ?? 0) }; } phase(k); app.innerHTML = `<main class="page p-${k}">${FIND[k](D, S, v)}</main>`; toTop();
@@ -37,8 +38,14 @@ function go(to) { if (to === at) return render(); const was = at; if (to === 'ho
 function back() { const c = $('.cover [data-act=stay]', app); if (c) return c.click(); at = trail.pop() ?? 'home'; if (at === 'run' && !S.run) at = 'home'; render(); }
 addEventListener('popstate', () => { if (at === 'home') return; back(); if (at !== 'home') history.pushState({ in: 1 }, ''); });
 
+const PASS = 'safety-sim:pass'; // 새 판으로 바꿀 때는 시작 화면을 한 번 건너뛴다
+function start() { phase('start'); app.insertAdjacentHTML('beforeend', startHtml()); const n = $('.start', app); n.classList.toggle('calm', S.set.calm); $('#top').inert = true; $('.home', app).inert = true; paint(n); }
+function opened() { // 처음 온 사람은 바로 지도로, 하던 것이 있으면 최근 진행 상황을 본다
+  const n = $('.start', app); if (!n || n.classList.contains('told')) return; if (!DB.worth(S)) return home(); const next = nextSub(D.B, S.star), tale = Object.keys(S.tale).find((k) => S.tale[k]?.now);
+  n.classList.add('told'); $('.optap', n).remove(); n.insertAdjacentHTML('beforeend', recentHtml(D, S, subOpen(D.B, S.star, next) ? next : '1-1', tale)); $('.oplog h2', n).focus({ preventScroll: true });
+}
 function home(stay = false) {
-  if (fresh && !offer) { fresh = false; keep(); return location.reload(); }
+  $('#top').inert = false; if (fresh && !offer) { fresh = false; keep(); try { sessionStorage.setItem(PASS, '1'); } catch { /* 없어도 된다 */ } return location.reload(); }
   phase('home'); at = 'home'; trail = []; const next = nextSub(D.B, S.star); if (S.run?.sub && !stay) shown = findSub(D.B, S.run.sub).stage;
   app.innerHTML = U.home(D, S, shown, { mate: S.mate, line, next: subOpen(D.B, S.star, next) ? next : '1-1', failed: DB.failed, legal: LEGAL }); paint(app);
 }
@@ -64,15 +71,15 @@ function draw() { // 근무 상태에 맞는 화면 하나를 그린다
 }
 function skill(who) { // who가 없으면 협동
   const was = S.run, n = who ? useSkill(D.bank, D.B, S.log, S.tick, was, who) : coop(D.B, was); if (n === was) return null; S.run = n; keep();
-  if (who) return { s: n, who: [who], text: `${D.cast[who].name}: ${U.ACT[D.B.act[who]][0]}`, redraw: n.q.id !== was.q.id ? draw : null }; const pair = pairOf(D.B, was.team), two = pair ?? was.team.slice(0, 2); return { s: n, who: two, text: `${two.map((m) => D.cast[m].name).join(', ')} 협동${pair ? ' 점검, 재점검' : ''}` };
+  if (who) return { s: n, who: [who], text: `${D.cast[who].name}: ${D.cast[who].act[0]}`, redraw: n.q.id !== was.q.id ? draw : null }; const pair = pairOf(D.B, was.team), two = pair ?? was.team.slice(0, 2); return { s: n, who: two, text: `${two.map((m) => D.cast[m].name).join(', ')} 협동${pair ? ' 점검, 재점검' : ''}` };
 }
 async function onDone(a) {
   const id = S.run.q.id, first = !S.log[id], r = answer(D.bank, D.B, S.log, S.tick, S.run, a); if (!r.result) return; S.run = r.s; S.log = r.log; S.tick = r.tick; S.draft = null; keep();
-  if (r.result.retry) { phase('again'); const who = S.run.team.find((m) => D.B.act[m] === 'retry') ?? S.run.team[0]; await P.cutin(app, { who: [who], text: '한 번 더', cast: D.cast }); if (at === 'run' && S.run?.q.id === id) draw(); return; }
+  if (r.result.retry) { phase('again'); const who = (S.run.team ?? [S.run.mate]).find((m) => D.B.act[m].retry || D.B.skill[m].again) ?? S.run.mate; await P.cutin(app, { who: [who], text: '한 번 더', cast: D.cast }); if (at === 'run' && S.run?.q.id === id) draw(); return; }
   phase('report'); top(P.hud(r.s, D.B)); P.verdict(app, { r: r.result, q: D.bank.byId.get(id), s: S.run, cast: D.cast, B: D.B, first, onNext: step });
 }
 function route(s) {
-  P.stop(); const p = D.cast[s.mate], rest = s.phase === 'rested', host = rest ? (s.team ? s.team.find((m) => D.B.skill[m] === 'armor') ?? s.mate : 'blue') : s.mate, h = D.cast[host], word = rest ? h.rest ?? h.good[2] : s.hp <= 2 ? p.bad[0] : p.hi[s.step % 3]; phase(rest ? 'rested' : 'route'); top(P.hud(s, D.B));
+  P.stop(); const p = D.cast[s.mate], rest = s.phase === 'rested', host = rest ? (s.team ? s.team.find((m) => D.cast[m].role === '안전') ?? s.mate : 'blue') : s.mate, h = D.cast[host], word = rest ? h.rest ?? h.good[2] : s.hp <= 2 ? p.bad[0] : p.hi[s.step % 3]; phase(rest ? 'rested' : 'route'); top(P.hud(s, D.B));
   const card = (o, i) => (o.kind === 'rest' ? `<button class="way rest" data-way="${i}">${icon('cup')}<b>휴게소</b><small>체력 +${D.B.rest}</small>${chibi(s.team ? s.mate : 'blue')}</button>` : `<button class="way${o.kind === 'risk' ? ' risk' : ''}" data-way="${i}" style="--z:${COLOR[o.zone] ?? '#7d93ad'}">${icon(o.game)}<b>${P.GAME[o.game][0]}</b><small>${o.kind === 'risk' ? (s.team?.length > 1 ? '위험 작업 · 2인 1조' : '위험 작업') : s.sub ? P.GAME[o.game][1] : SHORT[o.zone] ?? '여러 구역'}</small>${o.kind === 'risk' ? (s.team ?? ['red']).slice(0, 1).map(chibi).join('') : ''}</button>`);
   app.innerHTML = `<main class="page route"><ol class="trail" aria-label="근무 ${s.step + 1}/${D.B.steps + 1}">${Array.from({ length: D.B.steps + 1 }, (_, i) => `<li class="${i < s.step ? 'done' : i === s.step ? 'now' : ''}">${i === D.B.steps ? icon('flag') : i === s.step ? chibi(s.mate) : ''}</li>`).join('')}</ol><div class="duo"><div class="fig">${portrait(host, { mood: rest ? 3 : 2, name: h.name })}</div><p class="bub"><b>${h.name}</b>${esc(word)}</p></div><div class="ways">${rest ? '<button class="btn pri" data-act="next">다시 근무</button>' : s.opts.map(card).join('')}</div></main>`;
 }
@@ -103,11 +110,11 @@ async function newest() { // 새 판이 있으면 다 받을 때까지 기다린
   try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); const w = r?.installing; if (w) await new Promise((ok) => w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') ok(); })); } catch { /* 통신이 끊기면 지금 판을 다시 연다 */ }
 }
 function watch(sw) { // 새 판을 받으면 첫 화면에서 저절로 바꾼다. 문제를 푸는 중에는 기다린다
-  if (sw.controller) sw.addEventListener('controllerchange', () => { fresh = true; if (at === 'home') home(); });
+  if (sw.controller) sw.addEventListener('controllerchange', () => { fresh = true; if (at !== 'home') return; if (document.body.dataset.phase === 'start') return location.reload(); home(); });
   sw.register('sw.js').catch(() => {}); document.addEventListener('visibilitychange', () => { if (!document.hidden) sw.getRegistration().then((r) => r?.update()).catch(() => {}); });
 }
 const ACT = {
-  home: () => go('home'), back, resume: () => { briefed = ''; go('run'); }, next: step, depart: () => { const id = at.split(':')[1]; if (pick.length === findSub(D.B, id).team) enter(id, [...pick]); }, retry: () => { const id = trail.at(-1)?.split(':')[1]; at = 'home'; trail = []; go(id ? `sub:${id}` : 'home'); },
+  home: () => go('home'), begin: opened, back, resume: () => { briefed = ''; go('run'); }, next: step, depart: () => { const id = at.split(':')[1]; if (pick.length === findSub(D.B, id).team) enter(id, [...pick]); }, retry: () => { const id = trail.at(-1)?.split(':')[1]; at = 'home'; trail = []; go(id ? `sub:${id}` : 'home'); },
   veil: () => G.veiled(app), pdf: (b) => G.pdf(b), turn: (b) => { const { id, done } = b.dataset; if (done && !S.note.includes(done)) { S.note = [...S.note, done]; keep(); } if (!id) return back(); at = `guide:${id}`; const ch = `guide:${id.split('.')[0]}`; if (/^guide:\d-\d$/.test(trail.at(-1) ?? '')) trail[trail.length - 1] = ch; render(); },
   talk: () => { const p = D.cast[S.mate]; line++; $('#talk').innerHTML = `<b>${p.name}</b>${esc(p.hi[line % 3])}`; live(p.hi[line % 3]); $('.desk .fig').innerHTML = portrait(S.mate, { mood: [warm(S.mate), 2, 3][line % 3], name: p.name }); },
   tale: (b) => { at = 'tales'; go(`story:${b.dataset.id}`); },
@@ -140,6 +147,7 @@ addEventListener('hashchange', fromLink);
 try {
   const [bank, zones, cast, balance, stages, clips, howto, tales, meet, fx] = await Promise.all([document.body.dataset.lock ? unlockBank(app, document.body.dataset.lock) : load('bank'), ...['zones', 'cast', 'balance', 'stages', 'clips', 'howto', 'story', 'meet', 'fx'].map(load)]), B = { ...balance, stages, story: tales, meet }; Object.assign(D, { bank: index(bank, clips), zones, cast, B, howto }); D.bank.area = areas(B); setCast(cast);
   S = await DB.boot(D); setFx(fx); onSfx(duck); loud(); globalThis.__sim = { music: playing, get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount, link: () => DB.copy(S).then((r) => r.text) }; shown = Math.max(...stages.filter((st) => stageOpen(B, S.star, st.id)).map((st) => st.id)); let was = ''; try { was = sessionStorage.getItem('safety-sim:at') ?? ''; } catch { /* 처음 연 창 */ }
-  home(); if (!(await fromLink())) { if (was === 'run' && S.run) ACT.resume(); else if (was.startsWith('story:') && S.tale[was.slice(6)]?.now) { go('tales'); go(was); } else if (was.startsWith('guide')) { go('menu'); if (was !== 'guide') go('guide'); go(was); } } // 화면이 저절로 새로고침돼도 하던 문제나 이야기로 돌아온다
+  let pass = SEED !== null && !location.search.includes('start'); try { pass ||= !!sessionStorage.getItem(PASS); sessionStorage.removeItem(PASS); } catch { /* 저장소를 못 쓰는 창 */ } // 시드를 준 검사 주소는 지도부터 연다
+  home(); if (!(await fromLink())) { if (was === 'run' && S.run) ACT.resume(); else if (was.startsWith('story:') && S.tale[was.slice(6)]?.now) { go('tales'); go(was); } else if (was.startsWith('guide')) { go('menu'); if (was !== 'guide') go('guide'); go(was); } else if (!pass) start(); } // 화면이 저절로 새로고침돼도 하던 문제나 이야기로 돌아온다
   if ('serviceWorker' in navigator && document.body.dataset.build && location.protocol === 'https:' && !/claude/.test(location.hostname)) watch(navigator.serviceWorker);
 } catch (e) { console.error(e); app.innerHTML = '<p class="boot">자료를 불러오지 못했습니다. 새로고침해 주십시오.</p>'; }

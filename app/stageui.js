@@ -9,7 +9,6 @@ import { findSub, tally, stageOpen, subOpen, owned, need, inField } from '../cor
 import { faceOf } from '../core/run.js';
 import { IDS } from '../core/games.js';
 
-export const ACT = { veil: ['귀띔', '답의 첫소리를 알려 줍니다'], cut: ['소거', '틀린 보기나 첫 답을 알려 줍니다'], guard: ['방호', '이 문제를 틀려도 체력을 지킵니다'], retry: ['재점검', '틀리면 한 번 더 풉니다'], swap: ['교대', '다른 문제로 바꿉니다'], heal: ['응급처치', '체력을 1 채웁니다'] };
 const total = (B, u) => B.steps * u.q + B.boss, look = (D, S) => (u) => ({ star: S.star[u.id], n: S.star[u.id] === undefined ? 0 : S.star[u.id] + 1, open: subOpen(D.B, S.star, u.id) });
 export const range = (D, u) => [u.q * (D.B.steps - 2) + D.B.boss, total(D.B, u)]; // 휴게소에 들르면 문제가 줄어든다
 export const fieldNames = (D, k) => D.B.field[k].map((f) => D.zones.find((z) => z.id === f)?.name ?? D.zones.flatMap((z) => z.concepts).find((c) => c.id === f)?.name).filter(Boolean);
@@ -28,10 +27,10 @@ export function mateCard(D, k, small, on, attr) { const p = D.cast[k], r = p.rol
 export function sub(D, S, id, pick) {
   const u = findSub(D.B, id), T = D.B.stages[u.stage - 1], open = subOpen(D.B, S.star, id), best = S.star[id], mine = owned(D.B, S.star), names = [...new Set(u.c.map((c) => D.zones.find((z) => z.id === c)?.name ?? D.zones.flatMap((z) => z.concepts).find((v) => v.id === c)?.name))], m = u.mate && D.cast[u.mate], solo = u.team === 1, deep = u.stage > 1;
   top(`<h1>${id} ${u.name}</h1>`);
-  const card = (k) => mateCard(D, k, deep ? `${ACT[D.B.act[k]][0]} · 담당 ${fit(D, k, u)}%` : `${D.cast[k].trait}`, pick.includes(k), solo ? `data-solo="${k}"` : `data-pick="${k}"`);
+  const card = (k) => mateCard(D, k, deep ? `담당 ${fit(D, k, u)}%<br>${D.cast[k].trait}<br><b>${D.cast[k].act[0]}</b> ${D.cast[k].act[1]}` : D.cast[k].trait, pick.includes(k), solo ? `data-solo="${k}"` : `data-pick="${k}"`);
   return `<div class="subhead"><div class="lot">${pixel(`lot${id}${best}`, plotArt(T, u.i, best === undefined ? 0 : best + 1), 168, 184, 'px')}</div><div><p class="form">Stage ${u.stage}. ${T.name}<br>${T.form}</p><p>${esc(names.slice(0, 5).join(', '))}${names.length > 5 ? ` 외 ${names.length - 5}` : ''}</p></div><p class="games">${[...new Set([...u.games, ...u.boss])].map((g) => `<span>${icon(g)}${GAME[g][0]}</span>`).join('')}</p></div>
   <h2 class="sh">클리어 조건</h2>${cond(D, u, best)}${m ? `<p class="prize">${mine.includes(u.mate) ? `${portrait(u.mate, { face: true })}<span>${m.name} 합류함</span>` : `<i class="shade">${portrait(u.mate, { face: true })}</i><span>처음 통과하면 새 동료가 합류합니다</span>`}</p>` : ''}
-  ${open ? `<h2 class="sh">${solo ? '동료를 고르면 시작합니다' : `동료 ${u.team}명`}${solo ? '' : `<small>${pick.length} / ${u.team}</small>`}</h2>${solo ? '' : '<p class="tip2">위험, 안전, 주의를 한 명씩 넣으면 위험 작업 보호, 체력 1칸, 귀띔 2번을 모두 받습니다. 담당 문제를 맞히면 협동 게이지가 2배로 찹니다.</p>'}<div class="cast team">${(deep ? [...mine].sort((a, b) => fit(D, b, u) - fit(D, a, u)) : mine).map(card).join('')}</div>${solo ? '' : `<div class="foot"><button class="btn pri" data-act="depart"${pick.length === u.team ? '' : ' disabled'}>근무 시작</button></div>`}` : `<p class="lockrow">${icon('lock')}${u.i ? `${u.stage}-${u.i}을 통과하면 열립니다` : `Stage ${u.stage - 1}에서 별 ${D.B.star.pass}개와 구역마다 별 1개 이상을 모으면 열립니다`}</p>`}`;
+  ${open ? `<h2 class="sh">${solo ? '동료를 고르면 시작합니다' : `동료 ${u.team}명`}${solo ? '' : `<small>${pick.length} / ${u.team}</small>`}</h2>${solo ? '' : '<p class="tip2">특성은 함께 간 사람 것이 모두 적용됩니다. 담당 문제를 맞히면 협동 게이지가 2배로 찹니다.</p>'}<div class="cast team">${(deep ? [...mine].sort((a, b) => fit(D, b, u) - fit(D, a, u)) : mine).map(card).join('')}</div>${solo ? '' : `<div class="foot"><button class="btn pri" data-act="depart"${pick.length === u.team ? '' : ' disabled'}>근무 시작</button></div>`}` : `<p class="lockrow">${icon('lock')}${u.i ? `${u.stage}-${u.i}을 통과하면 열립니다` : `Stage ${u.stage - 1}에서 별 ${D.B.star.pass}개와 구역마다 별 1개 이상을 모으면 열립니다`}</p>`}`;
 }
 export function type(root, sel, text, { slow = 1, hold = 0 } = {}) { // 대사를 한 글자씩 찍는다. 누르면 바로 다 보인다
   const e = $(sel, root); let n = -26 * hold, done = false; const end = () => { if (done) return; done = true; off(); e.textContent = text; }, off = loop((dt) => { n += dt * 26 * (n < 0 ? 1 : slow); if (!e.isConnected) return off(); e.textContent = text.slice(0, Math.max(0, Math.floor(n))); if (n >= text.length) end(); }); e.setAttribute('aria-label', text); if (still()) end(); return end;
@@ -46,7 +45,7 @@ export function clear(root, { D, u, ev, bond, bonds, onList, onNext, onAgain, on
   $('[data-k=next]', root).focus({ preventScroll: true });
 }
 export function join(root, { D, who, onNext, sfx }) { // 새 동료 합류
-  const p = D.cast[who]; top('<h1>새 동료</h1>'); root.innerHTML = `<section class="clear join" style="--z:${p.tint};--c:${p.color}"><div class="band" aria-hidden="true"></div><div class="actor">${portrait(who, { mood: 3, name: p.name })}</div><header><p>${p.job}</p><h2>${p.name}</h2><p class="tl2">${p.from}</p></header><div class="talkbox"><b>${p.name}</b><p id="line"></p><small>${ACT[D.B.act[who]][0]}: ${ACT[D.B.act[who]][1]}</small><div class="acts"><button class="btn pri" data-k="next">계속</button></div></div></section>`;
+  const p = D.cast[who]; top('<h1>새 동료</h1>'); root.innerHTML = `<section class="clear join" style="--z:${p.tint};--c:${p.color}"><div class="band" aria-hidden="true"></div><div class="actor">${portrait(who, { mood: 3, name: p.name })}</div><header><p>${p.job}</p><h2>${p.name}</h2><p class="tl2">${p.from}</p></header><div class="talkbox"><b>${p.name}</b><p id="line"></p><small>${p.trait}<br>${p.act[0]}: ${p.act[1]}</small><div class="acts"><button class="btn pri" data-k="next">계속</button></div></div></section>`;
   const end = type(root, '#line', p.join); sfx('win'); live(`${p.name} 합류. ${p.join}`); $('.clear', root).addEventListener('click', (e) => (e.target.closest('[data-k]') ? onNext() : end())); $('[data-k]', root).focus({ preventScroll: true });
 }
 export function rules(D, S) {
