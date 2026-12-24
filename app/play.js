@@ -1,7 +1,7 @@
 // 놀이 한 문제의 틀. 문제, 체력, 귀띔, 제한 시간, 판정 결과를 맡고 놀이 화면은 VIEW가 그린다
 import { $, $$, esc, icon, el, loop, live, top } from './ui.js';
 import { VIEW } from './games4.js';
-import { hintOf, grade } from '../core/games.js';
+import { hintOf, grade, sums } from '../core/games.js';
 import { portrait } from './art.js';
 import { model } from './book.js';
 import { backdrop, paint } from './scene.js';
@@ -30,7 +30,8 @@ export function cutin(root, { who, text, cast, sec = 1 }) { // 기술과 협동�
 }
 const kit = (s, B, bank, cast) => (s.team ? `<div class="kit">${s.team.map((m) => `<button data-skill="${m}" class="${fields(B, s, bank.byId.get(s.q.id).c).includes(m) ? 'mine' : ''}" style="${tint(cast, m)}"${ready(bank, B, s, m) ? '' : ' disabled'} aria-label="${cast[m].name} ${ACT[B.act[m]].join(': ')}">${portrait(m, { face: true })}<span>${ACT[B.act[m]][0]}</span></button>`).join('')}${s.team.length > 1 ? `<button class="co" data-co style="--g:${s.gauge / B.gauge * 100}%"${s.gauge >= B.gauge ? '' : ' disabled'}>협동 ${s.gauge}/${B.gauge}</button>` : ''}</div>` : '');
 export function start(root, { x, s, q, B, bank, cast, calm, onDone, onHint, onSkill, draft = [], onDraft = () => {} }) {
-  stop(); let mug = null; const offs = [], subs = [], keys = [], zone = q.c.split('.')[0], [title] = GAME[x.game], lead = { happy: 'blue', hurt: 'red' }, P = (m) => { const k = s.team ? s.team[0] : lead[m] ?? 'yellow'; mug?.setAttribute('style', tint(cast, k)); return portrait(k, { mood: m, name: cast[k].name, face: true }); };
+  stop(); if (x.sec && sums(q)) x = { ...x, sec: x.sec * B.calc }; // 계산할 시간을 더 준다
+  let mug = null; const offs = [], subs = [], keys = [], zone = q.c.split('.')[0], [title] = GAME[x.game], lead = { happy: 'blue', hurt: 'red' }, P = (m) => { const k = s.team ? s.team[0] : lead[m] ?? 'yellow'; mug?.setAttribute('style', tint(cast, k)); return portrait(k, { mood: m, name: cast[k].name, face: true }); };
   const says = (v) => [v.hinted || v.fx?.veil ? hintOf(bank, x) : '', v.fx?.cut ? cutOf(q, x) : '', [v.fx?.guard && '방호 중', v.fx?.retry && '재점검 준비'].filter(Boolean).join(', ')].filter(Boolean).join('\n'), tipOff = (v) => !v.hints || v.hinted || v.fx?.veil;
   top(hud(s, B)); root.innerHTML = `<section class="play" data-game="${x.game}" style="--n:1"><div class="ask"><div class="mug">${P('calm')}</div><div class="paper"><p class="gname">${icon(x.game)}${title}<button class="btn sm tip" data-act="hint"${tipOff(s) ? ' disabled' : ''}>${icon('bulb')}<span>귀띔 ${s.hints}</span></button></p><h1>${esc(q.p)}</h1><p class="hinted" hidden></p></div>${kit(s, B, bank, cast)}</div><div class="time"><i></i></div><div class="field">${backdrop(zone)}<div class="stage"></div></div></section>`;
   const bar = $('.time i', root), stage = $('.stage', root), field = $('.field', root); let mood = 'calm', finished = false, halt = false; mug = $('.mug', root); mug.setAttribute('style', tint(cast, s.team ? s.team[0] : 'yellow')); paint(root);

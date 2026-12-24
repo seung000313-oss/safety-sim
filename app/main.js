@@ -44,10 +44,10 @@ function guide(v) { // 개념서. 원고는 처음 열 때 읽는다
   phase('guide'); const here = at, show = () => { if (at === here) { G.open(app, D, S, v); toTop(); } }; if (D.guide) return show();
   top('<h1>개념서</h1>'); app.innerHTML = '<p class="boot">불러오는 중</p>'; G.chapters().then(() => { D.guide = true; show(); }).catch(() => { if (at === here) app.innerHTML = '<p class="boot">개념서를 불러오지 못했습니다. 통신을 확인하고 다시 열어 주십시오.</p>'; });
 }
-function story(id) { // 이야기 한 편. 한 줄 넘길 때마다 저장한다
+function story(id, done = back) { // 이야기 한 편. 한 줄 넘길 때마다 저장한다
   if (!Tale.opened(D.B, S, id)) return back(); if (!S.tale[id]?.now) { S = Tale.begin(D.B, S, id); keep(); } const was = { ...S.bond }; phase('story'); toTop();
   const put = (n) => { const same = n === S; S = n; if (!same) keep(); return S; };
-  T.play(app, { D, id, get: () => S, sfx, next: () => put(Tale.next(D.B, S, id)), choose: (i) => put(Tale.choose(D.B, S, id, i)), skip: () => put(Tale.skip(D.B, S, id)), onEnd() { phase('taleend'); app.innerHTML = `<main class="page p-taleend">${T.end(D, S, id, was)}</main>`; paint(app); sfx('win'); toTop(); } });
+  T.play(app, { D, id, get: () => S, sfx, next: () => put(Tale.next(D.B, S, id)), choose: (i) => put(Tale.choose(D.B, S, id, i)), skip: () => put(Tale.skip(D.B, S, id)), onEnd() { if (id.startsWith('m-')) { phase('join'); return U.join(app, { D, who: id.slice(2), sfx, onNext: done }); } phase('taleend'); app.innerHTML = `<main class="page p-taleend">${T.end(D, S, id, was)}</main>`; paint(app); sfx('win'); toTop(); } });
 }
 function begin(opt) { S.run = newRun(D.bank, D.B, S.log, S.tick, { seed: seed() + S.tick * (SEED === null ? 0 : 977), day: S.day, ...opt }); S.mate = opt.mate; S.draft = null; briefed = ''; keep(); trail = opt.sub ? ['home', `sub:${opt.sub}`] : trail.filter((v) => v !== 'run'); if (!opt.sub && at !== 'run' && at !== 'end') trail.push(at); at = 'run'; render(); }
 const enter = (id, team) => { S.team = team.length > 1 ? team : S.team; begin({ mate: team[0], team, sub: id, avoid: S.last[id] ?? [] }); };
@@ -77,7 +77,7 @@ function finish(s) {
   P.stop(); const team = s.team ?? [s.mate], lv = (v) => team.map((m) => bondLevel(D.B, v.bond[m] ?? 0)), was = lv(S), e = settle(D.B, S, s); S = e.S; keep(); const now = lv(S), rose = team.filter((_, i) => now[i] > was[i]); at = 'end'; trail = s.sub ? ['home', `sub:${s.sub}`] : trail; if (e.ev.star === null) return list(s, rose, e.ev);
   const ev = e.ev, u = findSub(D.B, s.sub), next = nextSub(D.B, S.star), fresh = next !== s.sub && S.star[next] === undefined ? next : null;
   const leave = () => { if (ev.passed) { shown = Math.min(D.B.stages.length, u.stage + 1); go('home'); toast(u.stage < D.B.stages.length ? `Stage ${u.stage + 1}. ${D.B.stages[u.stage].name} 열림` : 'Stage 5 통과'); } else if (fresh) { at = 'home'; trail = []; go(`sub:${fresh}`); } else go('home'); };
-  after = () => { if (!ev.mate) return leave(); const who = ev.mate; ev.mate = null; phase('join'); U.join(app, { D, who, sfx, onNext: leave }); };
+  after = () => { if (!ev.mate) return leave(); const who = ev.mate; ev.mate = null; trail = ['home', 'tales']; at = `story:m-${who}`; story(at.slice(6), leave); };
   const show = () => { phase('clear'); U.clear(app, { D, u, ev, bond: rose, bonds: S.bond, next: fresh || ev.passed, sfx, onNext: () => after(), onAgain: () => { if (ev.mate) return after(); at = 'home'; trail = []; go(`sub:${s.sub}`); }, onList: () => list(s, rose, ev, show) }); }; show();
 }
 function list(s, rose, ev, ret = null) { // 푼 문제. 체력이 다했거나 개념 연습이 끝났을 때는 이 화면으로 끝난다
@@ -135,7 +135,7 @@ addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') ??
 const fromLink = async () => { const h = location.hash; if (!h.startsWith('#s=')) return false; history.replaceState(history.state, '', location.pathname + location.search); return restore(h); };
 addEventListener('hashchange', fromLink);
 try {
-  const [bank, zones, cast, balance, stages, clips, howto, tales] = await Promise.all([document.body.dataset.lock ? unlockBank(app, document.body.dataset.lock) : load('bank'), ...['zones', 'cast', 'balance', 'stages', 'clips', 'howto', 'story'].map(load)]), B = { ...balance, stages, story: tales }; Object.assign(D, { bank: index(bank, clips), zones, cast, B, howto }); D.bank.area = areas(B); setCast(cast);
+  const [bank, zones, cast, balance, stages, clips, howto, tales, meet] = await Promise.all([document.body.dataset.lock ? unlockBank(app, document.body.dataset.lock) : load('bank'), ...['zones', 'cast', 'balance', 'stages', 'clips', 'howto', 'story', 'meet'].map(load)]), B = { ...balance, stages, story: tales, meet }; Object.assign(D, { bank: index(bank, clips), zones, cast, B, howto }); D.bank.area = areas(B); setCast(cast);
   S = await DB.boot(D); setSound(S.set.sound); globalThis.__sim = { get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount, link: () => DB.copy(S).then((r) => r.text) }; shown = Math.max(...stages.filter((st) => stageOpen(B, S.star, st.id)).map((st) => st.id)); let was = ''; try { was = sessionStorage.getItem('safety-sim:at') ?? ''; } catch { /* 처음 연 창 */ }
   home(); if (!(await fromLink())) { if (was === 'run' && S.run) ACT.resume(); else if (was.startsWith('story:') && S.tale[was.slice(6)]?.now) { go('tales'); go(was); } else if (was.startsWith('guide')) { go('menu'); if (was !== 'guide') go('guide'); go(was); } } // 화면이 저절로 새로고침돼도 하던 문제나 이야기로 돌아온다
   if ('serviceWorker' in navigator && document.body.dataset.build && location.protocol === 'https:' && !/claude/.test(location.hostname)) watch(navigator.serviceWorker);

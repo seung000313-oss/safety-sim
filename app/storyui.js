@@ -4,29 +4,36 @@ import { portrait } from './art.js';
 import { pixel, paint } from './scene.js';
 import { backdrop, weather, signArt } from './backdrop.js';
 import { type } from './stageui.js';
-import { gate, opened, look, notes, beats, episode } from '../core/story.js';
+import { enter } from './enter.js';
+import { gate, opened, look, notes, beats, episode, main, met } from '../core/story.js';
 
-const COVER = { first: ['gate', 'day'], red: ['press', 'night'], blue: ['store', 'rain'], yellow: ['roof', 'boom'] }, FACE = { first: 3, red: 2, blue: 3, yellow: 5 };
-const why = (D, g) => (g.k === 'first' ? `「${D.B.story[0].title}」을 끝까지 보기` : g.k === 'star' ? `별 ${g.now} / ${g.need}` : `${D.cast[g.who].name} 호감도 ${g.now} / ${g.need}`);
+const why = (D, g) => (g.k === 'after' ? `「${episode(D.B, g.id).title}」 끝까지 보기` : g.k === 'star' ? `별 ${g.now} / ${g.need}` : g.k === 'mate' ? `${D.cast[g.who].name} 합류` : `${D.cast[g.who].name} 호감도 ${g.now} / ${g.need}`);
+const chapter = (B, ep) => (main(ep) ? `메인 ${B.story.filter(main).indexOf(ep) + 1}장` : '');
+function card(D, S, e) {
+  const ok = opened(D.B, S, e.id), t = S.tale[e.id], kind = chapter(D.B, e) || D.cast[e.who[0]].name;
+  const art = `<div class="cv">${pixel(`tale-${e.id}`, backdrop(...e.cover), 480, 480, 'px')}<div class="cvw">${ok ? e.who.map((m) => portrait(m, { mood: e.face })).join('') : icon('lock')}</div></div>`;
+  return ok ? `<button class="tcard" data-go="story:${e.id}">${art}<span class="tx"><small>${kind}</small><b>${esc(e.title)}</b><small>${t?.now ? '이어 보기' : t?.ends ? '다시 보기' : '새 이야기'}</small></span></button>` : `<div class="tcard shut3">${art}<div class="tx"><small>${kind}</small><b>${esc(e.title)}</b><ul>${gate(D.B, S, e.id).map((g) => `<li class="${g.ok ? 'ok' : ''}">${icon(g.ok ? 'ok' : 'lock')}${why(D, g)}</li>`).join('')}</ul></div></div>`;
+}
 export function list(D, S) {
   top('<h1>이야기</h1>'); setTimeout(() => { const r = $('.p-tales'); if (r) paint(r); });
-  return `<div class="tales">${D.B.story.map((e, i) => { const ok = opened(D.B, S, e.id), t = S.tale[e.id], [bg, sky] = COVER[e.id], kind = e.who.length > 1 ? '공통 이야기' : `${D.cast[e.who[0]].name}의 이야기`;
-    const art = `<div class="cv">${pixel(`tale-${e.id}`, backdrop(bg, sky), 480, 480, 'px')}<div class="cvw">${ok ? e.who.map((m) => portrait(m, { mood: FACE[e.id] })).join('') : icon('lock')}</div></div>`;
-    return ok ? `<button class="tcard" data-go="story:${e.id}">${art}<span class="tx"><small>${kind}</small><b>${i + 1}. ${esc(e.title)}</b><small>${t?.now ? '이어 보기' : t?.ends ? '다시 보기' : '새 이야기'}</small></span></button>` : `<div class="tcard shut3">${art}<div class="tx"><small>${kind}</small><b>${i + 1}. ${esc(e.title)}</b><ul>${gate(D.B, S, e.id).map((g) => `<li class="${g.ok ? 'ok' : ''}">${icon(g.ok ? 'ok' : 'lock')}${why(D, g)}</li>`).join('')}</ul></div></div>`; }).join('')}</div>`;
+  const own = D.B.story.filter((e) => !main(e)), mine = own.filter((e) => met(D.B, S, e)), rest = own.length - mine.length, put = (l) => `<div class="tales">${l.map((e) => card(D, S, e)).join('')}</div>`;
+  const seen = D.B.meet.filter((e) => met(D.B, S, e)), first = seen.length ? `<h2 class="sh">첫 만남 ${seen.length} / ${D.B.meet.length}</h2><div class="mets">${seen.map((e) => `<button class="met" data-go="story:${e.id}" style="--z:${D.cast[e.who[0]].tint}">${portrait(e.who[0], { face: true })}<span><b>${esc(e.title)}</b><small>${D.cast[e.who[0]].name}${S.tale[e.id]?.ends ? '' : ' · 새 이야기'}</small></span></button>`).join('')}</div>` : '';
+  return `<h2 class="sh">메인</h2>${put(D.B.story.filter(main))}<h2 class="sh">동료 ${mine.length} / ${own.length}</h2>${put(mine)}${rest ? `<p class="more3">${icon('lock')}합류 전 동료 ${rest}명</p>` : ''}${first}`;
 }
 let off = null;
 export const stop = () => { off?.(); off = null; };
 export function play(root, { D, id, get, next, choose, skip, onEnd, sfx }) {
   const ep = episode(D.B, id); top(`<h1>${esc(ep.title)}</h1>`); let dead = false, bg = '', wx = () => {}, full = null, busy = 0, auto = false, wait = 0; const cast = new Map();
-  root.innerHTML = `<section class="tale"><div class="bd" aria-hidden="true"></div><canvas class="wx" width="160" height="160" aria-hidden="true"></canvas><div class="acts3" aria-hidden="true"></div><div class="white" aria-hidden="true"></div><div class="talkbox"><b id="nm"></b><p id="line"></p><div class="tools"><button data-k="log">${icon('book')}지난 대사</button><button data-k="auto" aria-pressed="false">${icon('auto')}자동</button>${get().tale[id].ends ? `<button data-k="skip">${icon('right')}건너뛰기</button>` : ''}<button class="nx" data-k="next">다음</button></div></div></section>`;
+  root.innerHTML = `<section class="tale"><div class="bd" aria-hidden="true"></div><canvas class="wx" width="160" height="160" aria-hidden="true"></canvas><div class="acts3" aria-hidden="true"></div><div class="white" aria-hidden="true"></div><div class="talkbox"><b id="nm"></b><p id="line"></p><div class="tools"><button data-k="log">${icon('book')}지난 대사</button><button data-k="auto" aria-pressed="false">${icon('auto')}자동</button>${get().tale[id].ends || id.startsWith('m-') ? `<button data-k="skip">${icon('right')}건너뛰기</button>` : ''}<button class="nx" data-k="next">다음</button></div></div></section>`;
   const box = $('.tale', root), stage = $('.acts3', root), white = () => { if (!still()) anim($('.white', root), [{ opacity: 0.85 }, { opacity: 0 }], 420); sfx('crack'); };
   off = () => { dead = true; wx(); clock(); full?.(); }; const clock = loop((dt) => { if (!auto || dead || $('.cover', root)) return; wait -= dt; if (wait <= 0) go(); });
   const scene = (v) => { const key = v.bg + v.sky; if (key === bg) return; const first = !bg; bg = key; wx(); const host = $('.bd', root), n = el(pixel(`bd-${key}`, backdrop(v.bg, v.sky), 480, 480, 'px')); host.append(n); paint(host); wx = weather($('.wx', root), v.sky, () => white(), v.bg); const old = [...host.children].slice(0, -1); if (first) return; anim(n, [{ opacity: 0 }, { opacity: 1 }], 420).then(() => old.forEach((e) => e.remove())); };
-  const people = (v, who, act) => { // 말하는 사람을 앞으로 내고 나머지는 어둡게 둔다
+  const people = (v, who, act) => { let born = null; // 말하는 사람을 앞으로 내고 나머지는 어둡게 둔다
     for (const [m, e] of cast) if (!v.on.includes(m)) { cast.delete(m); anim(e, [{ opacity: 1 }, { opacity: 0 }], 200).then(() => e.remove()); }
-    v.on.forEach((m, i) => { let e = cast.get(m); if (!e) { e = el(`<div class="act" data-m="${m}"><div class="pose"></div></div>`); cast.set(m, e); stage.append(e); anim(e, [{ opacity: 0, translate: `${i ? 40 : -40}px 0` }, { opacity: 1, translate: '0 0' }], 320); }
+    v.on.forEach((m, i) => { let e = cast.get(m); if (!e) { e = el(`<div class="act" data-m="${m}"><div class="pose"></div></div>`); cast.set(m, e); stage.append(e); if (ep.id === `m-${m}`) born = e; else anim(e, [{ opacity: 0, translate: `${i ? 40 : -40}px 0` }, { opacity: 1, translate: '0 0' }], 320); }
       const mood = v.mood[m] ?? 3; if (e.dataset.mood !== String(mood)) { e.dataset.mood = mood; $('.pose', e).innerHTML = portrait(m, { mood, name: D.cast[m].name }); }
       e.style.setProperty('--x', `${(i + 1) / (v.on.length + 1) * 100}%`); e.classList.toggle('dim', !!who && who !== m); e.classList.toggle('say', who === m); });
+    if (born) { busy = performance.now() + enter(box, ep.who[0], $('.pose', born), sfx); }
     box.classList.toggle('near', act === 'near'); box.dataset.n = v.on.length; if (who && act) { const e = $('.pose', cast.get(who)); if (act === 'hop') { anim(e, [{ translate: '0 0' }, { translate: '0 -5%' }, { translate: '0 0' }], 260, { fill: 'none' }); sfx('hop'); } if (act === 'shake') { anim(e, [0, -3, 3, -2, 2, 0].map((x) => ({ translate: `${x}% 0` })), 320, { fill: 'none' }); sfx('thud'); } if (act === 'flash') white(); }
   };
   const draw = () => {
@@ -37,7 +44,7 @@ export function play(root, { D, id, get, next, choose, skip, onEnd, sfx }) {
     if (ask) { full(); busy = performance.now() + 380 / PACE; $('.talkbox', root).insertAdjacentHTML('beforebegin', `<div class="opts" role="group" aria-label="${esc(b.ask)}">${b.pic ? signArt() : ''}${b.opts.map((o, i) => `<button class="btn" data-o="${i}">${esc(o.t)}</button>`).join('')}</div>`); }
   };
   const typing = () => { const e = $('#line', root); return e.textContent !== e.getAttribute('aria-label'); };
-  const go = () => { if (dead || $('.opts', root)) return; if (typing()) return full?.(); full?.(); next(); draw(); };
+  const go = () => { if (dead || (box.classList.contains('enter') && performance.now() < busy) || $('.opts', root)) return; if (typing()) return full?.(); full?.(); next(); draw(); };
   const past = () => { const S = get(), n = S.tale[id].now, l = beats(ep, n).slice(0, n.n + 1); root.insertAdjacentHTML('beforeend', `<div class="cover"><div class="card brief logs" role="dialog" aria-modal="true" aria-label="지난 대사"><h2>지난 대사</h2><div class="logl" tabindex="0">${l.map((b) => (b.bg ? '' : b.ask ? `<p class="lq">${esc(b.ask)}${b.pick === undefined ? '' : `<b>${esc(b.opts[b.pick].t)}</b>`}</p>` : `<p>${b[0] ? `<b>${D.cast[b[0]].name}</b>` : ''}${esc(b[1])}</p>`)).join('')}</div><button class="btn pri" data-act="stay">닫기</button></div></div>`); const g = $('.logl', root); g.scrollTop = g.scrollHeight; $('.cover [data-act=stay]', root).focus({ preventScroll: true }); };
   box.addEventListener('click', (e) => {
     const o = e.target.closest('[data-o]'), k = e.target.closest('[data-k]')?.dataset.k;
@@ -48,6 +55,6 @@ export function play(root, { D, id, get, next, choose, skip, onEnd, sfx }) {
   draw(); $('.nx', root).focus({ preventScroll: true });
 }
 export function end(D, S, id, was) { // 끝난 뒤: 오른 호감도와 이야기에 나온 기준
-  const ep = episode(D.B, id), i = D.B.story.indexOf(ep), more = D.B.story.find((e) => e !== ep && opened(D.B, S, e.id) && !S.tale[e.id]?.ends), up = ep.who.filter((m) => (S.bond[m] ?? 0) > (was[m] ?? 0)); top(`<h1>${esc(ep.title)}</h1>`);
-  return `<div class="tend"><p class="fin">${i + 1}편 끝</p><div class="tfig n${ep.who.length}">${ep.who.map((m) => portrait(m, { mood: S.tale[id].ends && ep.who.length === 1 ? 5 : 3, name: D.cast[m].name })).join('')}</div>${up.length ? `<p class="unlock">${icon('heart')}호감도 ${up.map((m) => `${D.cast[m].name} +${S.bond[m] - (was[m] ?? 0)}`).join(', ')}</p>` : ''}<h2 class="sh">이야기에 나온 기준</h2><dl class="facts">${notes(ep).map((n) => `<div><dt>${esc(n.a)}</dt><dd>${esc(n.note)}</dd></div>`).join('')}</dl><div class="foot">${more ? `<button class="btn" data-act="back">목록</button><button class="btn pri" data-act="tale" data-id="${more.id}">다음 이야기</button>` : '<button class="btn pri" data-act="back">목록</button>'}</div></div>`;
+  const ep = episode(D.B, id), more = D.B.story.find((e) => e !== ep && opened(D.B, S, e.id) && !S.tale[e.id]?.ends), up = ep.who.filter((m) => (S.bond[m] ?? 0) > (was[m] ?? 0)); top(`<h1>${esc(ep.title)}</h1>`);
+  return `<div class="tend"><p class="fin">${chapter(D.B, ep) || D.cast[ep.who[0]].name} 끝</p><div class="tfig n${ep.who.length}">${ep.who.map((m) => portrait(m, { mood: S.tale[id].ends && ep.who.length === 1 ? 5 : 3, name: D.cast[m].name })).join('')}</div>${up.length ? `<p class="unlock">${icon('heart')}호감도 ${up.map((m) => `${D.cast[m].name} +${S.bond[m] - (was[m] ?? 0)}`).join(', ')}</p>` : ''}<h2 class="sh">이야기에 나온 기준</h2><dl class="facts">${notes(ep).map((n) => `<div><dt>${esc(n.a)}</dt><dd>${esc(n.note)}</dd></div>`).join('')}</dl><div class="foot">${more ? `<button class="btn" data-act="back">목록</button><button class="btn pri" data-act="tale" data-id="${more.id}">다음 이야기</button>` : '<button class="btn pri" data-act="back">목록</button>'}</div></div>`;
 }
