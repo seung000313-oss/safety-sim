@@ -2,7 +2,7 @@
 import { $, $$, esc, icon, el, loop, live, top, anim } from './ui.js';
 import { VIEW } from './games4.js';
 import { hintOf, grade, sums } from '../core/games.js';
-import { portrait } from './art.js';
+import { portrait, setMood, reactPortrait } from './art.js';
 import { model } from './book.js';
 import { backdrop, paint } from './scene.js';
 import { cutOf } from '../core/puzzles.js';
@@ -46,7 +46,7 @@ export function start(root, { x, s, q, B, bank, cast, calm, onDone, onHint, onSk
     after(sec, fn) { let t = sec; const off = loop((dt) => { t -= dt; if (t <= 0) { off(); if (!c.dead) fn(); } }); offs.push(off); return off; },
     wait: (sec) => new Promise((ok) => c.after(sec, ok)),
     bar(sec, fn) { let left = sec; const all = left; if (calm) { bar.style.transform = 'scaleX(1)'; return { stop() {} }; } const off = loop((dt) => { if (halt || held || s.fx?.stop) return; left -= dt; bar.style.transform = `scaleX(${Math.max(0, left / all)})`; const low = left < all * 0.25; bar.classList.toggle('low', low); field.classList.toggle('hurry', low); if (left <= 0) { off(); field.classList.remove('hurry'); if (!c.dead) fn(); } }); offs.push(off); return { stop() { off(); field.classList.remove('hurry'); } }; },
-    face(m) { if (m === mood) return; mood = m; mug.innerHTML = P(m); }, key: (fn) => keys.push(fn), resize: (fn) => subs.push(fn), scroll: () => { stage.scrollTop = 0; },
+    face(m) { if (m === mood) return; mood = m; const k = s.team ? s.team[0] : lead[m] ?? 'yellow'; if (!setMood($('.who', mug), k, m)) mug.innerHTML = P(m); reactPortrait($('.who', mug), 'tap'); }, key: (fn) => keys.push(fn), resize: (fn) => subs.push(fn), scroll: () => { stage.scrollTop = 0; },
     done(a) { if (finished || c.dead) return; finished = true; c.kill(); onDone(a); },
     kill() { free(); c.dead = true; dots.stop(); offs.forEach((f) => f()); removeEventListener('keydown', onKey); ro.disconnect(); },
   };

@@ -9,20 +9,27 @@ const ready = (host, fn) => { const b = document.createElement('button'); b.clas
 VIEW.climb = (host, x, c) => { // 발판을 골라 뛰어오른다. 틀리면 발판이 무너지고 방망이 받아 준다
   const picks = []; let i = 0, busy = false, timer;
   host.innerHTML = `<div class="g-climb"><div class="poles"></div><p class="cue"></p><div class="planks"></div><div class="net"></div><div class="base"></div><div class="hero">${chibi(c.mate)}</div><ol class="floors" aria-hidden="true">${x.steps.map(() => '<li></li>').join('')}</ol></div>`;
-  const hero = $('.hero', host), planks = $('.planks', host), poles = $('.poles', host), floors = $$('.floors li', host);
+  const hero = $('.hero', host), body = $('.chibi', hero), planks = $('.planks', host), poles = $('.poles', host), floors = $$('.floors li', host);
   const show = () => {
     const s = x.steps[i]; busy = false; $('.cue', host).textContent = s.cue || '맞는 발판'; host.dataset.step = i;
     planks.innerHTML = s.opts.map((o, k) => `<button class="plank" data-k="${k}"><span>${esc(o.t)}</span></button>`).join(''); planks.style.setProperty('--n', s.opts.length);
-    anim(planks, [{ transform: 'translateY(-60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); hero.getAnimations().forEach((a) => a.cancel());
+    anim(planks, [{ transform: 'translateY(-60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260); hero.getAnimations().forEach((a) => a.cancel()); body.getAnimations().forEach((a) => a.cancel());
     timer = c.bar(x.sec + (i ? 0 : c.read), () => pick(-1));
   };
   const pick = async (k) => {
     if (busy) return; busy = true; timer.stop(); picks[i] = k;
-    const s = x.steps[i], good = s.opts[k]?.ok, b = $$('.plank', host), right = b[s.opts.findIndex((o) => o.ok)], to = b[k] ?? null, H = hero.getBoundingClientRect(), at = (n) => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2 - H.left - H.width / 2, r.top - H.bottom + 6]; };
-    if (to) { c.sfx('hop'); const [dx, dy] = at(to); await anim(hero, [{ scale: 1 }, { scale: '1.16 .8' }], 80, { fill: 'none' }); if (c.dead) return; await anim(hero, [{ transform: 'none' }, { transform: `translate(${dx * 0.6}px,${dy - 46}px)`, offset: 0.6 }, { transform: `translate(${dx}px,${dy}px)` }], 330, { easing: 'cubic-bezier(.3,.7,.5,1)' }); if (c.dead) return; }
+    const s = x.steps[i], good = s.opts[k]?.ok, b = $$('.plank', host), right = b[s.opts.findIndex((o) => o.ok)], to = b[k] ?? null, H = hero.getBoundingClientRect(), at = (n) => { const r = n.getBoundingClientRect(), tr = getComputedStyle(planks).transform, lift = tr === 'none' ? 0 : new DOMMatrixReadOnly(tr).f; return [r.left + r.width / 2 - H.left - H.width / 2, r.top - lift - H.bottom + 1]; };
+    const target = to && at(to);
+    if (to) { c.sfx('hop'); const [dx, dy] = target; await anim(body, [{ scale: '1 1' }, { scale: '1.035 .94' }], 80); if (c.dead) return;
+      body.getAnimations().forEach((a) => a.cancel());
+      anim(body, [{ scale: '1.035 .94' }, { scale: '.985 1.035', offset: .17 }, { scale: '1 1', offset: .72 }, { scale: '1.025 .96' }], 330);
+      const apex = Math.max(30, Math.abs(dy) * .42), flight = Array.from({ length: 9 }, (_, j) => { const t = j / 8; return { offset: t, transform: `translate(${dx * t}px,${dy * t - 4 * apex * t * (1 - t)}px)` }; });
+      await anim(hero, flight, 330, { easing: 'linear' });
+      body.getAnimations().forEach((a) => a.cancel());
+      anim(body, [{ scale: '1.025 .96' }, { scale: '.997 1.015', offset: .55 }, { scale: '1 1' }], 150, { fill: 'none' }); if (c.dead) return; }
     if (good) { to.classList.add('ok'); c.hit(true); c.dust(to); floors[i].className = 'ok'; c.face('happy'); } else {
       c.face('hurt'); floors[i].className = 'no'; right.classList.add('ok');
-      if (to) to.classList.add('no'); c.hit(false); if (to) { const [dx, dy] = at(to); anim(to, [{ transform: 'none' }, { transform: 'translateY(16px) rotate(9deg)', offset: 0.25 }, { transform: 'translateY(420px) rotate(80deg)', opacity: 0 }], 700, { easing: 'ease-in' }); await anim(hero, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx}px,${dy}px) rotate(-10deg)`, offset: 0.2 }, { transform: `translate(${dx * 0.8}px,14px) rotate(24deg)`, offset: 0.7 }, { transform: `translate(${dx * 0.5}px,-26px) rotate(0)`, offset: 0.86 }, { transform: 'none' }], 1000, { easing: 'ease-in' }); }
+      if (to) to.classList.add('no'); c.hit(false); if (to) { const [dx, dy] = target; anim(to, [{ transform: 'none' }, { transform: 'translateY(16px) rotate(9deg)', offset: 0.25 }, { transform: 'translateY(420px) rotate(80deg)', opacity: 0 }], 700, { easing: 'ease-in' }); await anim(hero, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx}px,${dy}px) rotate(-10deg)`, offset: 0.2 }, { transform: `translate(${dx * 0.8}px,14px) rotate(24deg)`, offset: 0.7 }, { transform: `translate(${dx * 0.5}px,-26px) rotate(0)`, offset: 0.86 }, { transform: 'none' }], 1000, { easing: 'ease-in' }); }
       await c.wait(0.7); if (c.dead) return;
     }
     if (++i >= x.steps.length) { await c.wait(0.35); return c.done(picks); }
@@ -88,14 +95,17 @@ VIEW.fire = (host, x, c) => { // 떠오르는 불씨 가운데 틀린 것만 끈
 };
 
 VIEW.patrol = (host, x, c) => { // 지도를 걸어 다니며 맞는 서류를 줍는다. 수레에 부딪히면 입구로 돌아간다
-  const W = 8, H = 8, got = new Set(), me = { x: 0, y: H - 1 }; let busy = false, path = [], step = 0, t = 0, safe = 0, over = false;
+  const W = 8, H = 8, got = new Set(), me = { x: 0, y: H - 1 }; let busy = false, path = [], step = 0, t = 0, safe = 0, over = false, stride = 0;
   const cell = (o) => `left:${o.x * 100 / W}%;top:${o.y * 100 / H}%`;
   host.innerHTML = `<div class="g-patrol"><div class="yard" tabindex="0" aria-label="현장">${x.items.map((o, i) => `<button class="doc" data-i="${i}" style="${cell(o)}" aria-label="${i + 1}번 서류">${i + 1}</button>`).join('')}${x.carts.map((y) => `<i class="lane" style="top:${y * 100 / H}%"></i>`).join('')}${x.carts.map((y, i) => `<div class="cart" data-c="${i}" style="top:${y * 100 / H}%">${CART}</div>`).join('')}<div class="me" style="${cell(me)}">${chibi(c.mate)}</div></div><div class="legend"><ol>${x.items.map((o, i) => `<li data-i="${i}"><b>${i + 1}</b><span>${esc(o.t)}</span></li>`).join('')}</ol><button class="btn pri give">제출</button></div></div>`;
   const yard = $('.yard', host), man = $('.me', host), carts = $$('.cart', host), li = $$('.legend li', host), doc = $$('.doc', host);
   const cx = (i) => { const u = (t * 0.17 + i * 0.5) % 2; return (u < 1 ? u : 2 - u) * (W - 1); };
   const put = () => { man.style.left = me.x * 100 / W + '%'; man.style.top = me.y * 100 / H + '%'; host.dataset.me = me.x + ',' + me.y; const i = x.items.findIndex((o) => o.x === me.x && o.y === me.y); if (i >= 0) { got.has(i) ? got.delete(i) : got.add(i); const on = got.has(i); li[i].classList.toggle('on', on); doc[i].classList.toggle('on', on); c.sfx(on ? 'tap' : 'tick'); } };
-  const move = (dx, dy) => { const nx = me.x + dx, ny = me.y + dy; if (over || nx < 0 || ny < 0 || nx >= W || ny >= H) return false; me.x = nx; me.y = ny; man.classList.toggle('flip', dx < 0); put(); return true; };
-  c.loop((dt) => { if (over) return; t += dt; safe -= dt; carts.forEach((k, i) => { k.style.left = cx(i) * 100 / W + '%'; k.classList.toggle('soon', x.carts[i] === me.y && Math.abs(cx(i) - me.x) < F.near); if (safe <= 0 && x.carts[i] === me.y && Math.abs(cx(i) - me.x) < 0.7) { safe = 1.2; path = []; me.x = 0; me.y = H - 1; c.sfx('bad'); c.quake(F.shake.bad); c.dust(k); c.face('hurt'); man.classList.add('bump'); c.after(0.4, () => man.classList.remove('bump')); man.style.left = '0%'; man.style.top = (H - 1) * 100 / H + '%'; host.dataset.me = '0,7'; } }); step -= dt; if (path.length && step <= 0) { step = 0.13; const [px, py] = path[0]; const dx = Math.sign(px - me.x), dy = Math.sign(py - me.y); if (dx) move(dx, 0); else if (dy) move(0, dy); if (me.x === px && me.y === py) path.shift(); } });
+  const move = (dx, dy) => { const nx = me.x + dx, ny = me.y + dy; if (over || nx < 0 || ny < 0 || nx >= W || ny >= H) return false; me.x = nx; me.y = ny; if (dx) man.classList.toggle('flip', dx < 0); put();
+    const sprite = $('.chibi', man); sprite.getAnimations().forEach((a) => a.cancel());
+    anim(sprite, [{ translate: '0 0', rotate: '0deg' }, { translate: '0 -3px', rotate: `${++stride % 2 ? 2 : -2}deg`, offset: .42 }, { translate: '0 0', rotate: '0deg' }], 130, { fill: 'none', easing: 'ease-in-out' });
+    return true; };
+  c.loop((dt) => { if (over) return; t += dt; safe -= dt; carts.forEach((k, i) => { k.style.left = cx(i) * 100 / W + '%'; k.classList.toggle('soon', x.carts[i] === me.y && Math.abs(cx(i) - me.x) < F.near); if (safe <= 0 && x.carts[i] === me.y && Math.abs(cx(i) - me.x) < 0.7) { safe = 1.2; path = []; me.x = 0; me.y = H - 1; c.sfx('bad'); c.quake(F.shake.bad); c.dust(k); c.face('hurt'); $('.chibi', man).getAnimations().forEach((a) => a.cancel()); man.classList.add('bump'); c.after(0.4, () => man.classList.remove('bump')); man.style.left = '0%'; man.style.top = (H - 1) * 100 / H + '%'; host.dataset.me = '0,7'; } }); step -= dt; if (path.length && step <= 0) { step = 0.13; const [px, py] = path[0]; const dx = Math.sign(px - me.x), dy = Math.sign(py - me.y); if (dx) move(dx, 0); else if (dy) move(0, dy); if (me.x === px && me.y === py) path.shift(); } });
   yard.addEventListener('click', (e) => { const r = yard.getBoundingClientRect(), d = e.target.closest('.doc'), o = d ? x.items[d.dataset.i] : { x: Math.floor((e.clientX - r.left) / r.width * W), y: Math.floor((e.clientY - r.top) / r.height * H) }; if (o.x === me.x && o.y === me.y) return put(); path = route(o); });
   const route = (o) => { // 다른 서류를 밟지 않는 길을 찾는다
     const key = (a, b) => a + b * W, from = new Map([[key(me.x, me.y), null]]), q = [[me.x, me.y]], block = new Set(x.items.filter((d) => d.x !== o.x || d.y !== o.y).map((d) => key(d.x, d.y)));

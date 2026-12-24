@@ -5,7 +5,7 @@ import { bondLevel } from '../core/bond.js';
 import { need, findSub, areas, owned, nextSub, stageOpen, subOpen, settle, pairOf } from '../core/stage.js';
 import { fit, makeRound, grade } from '../core/games.js';
 import { empty } from '../core/save.js';
-import { portrait, chibi, setCast } from './art.js';
+import { portrait, chibi, setCast, setMood, reactPortrait } from './art.js';
 import { paint, COLOR, SHORT } from './scene.js';
 import * as K from './book.js';
 import * as P from './play.js';
@@ -116,7 +116,7 @@ function watch(sw) { // 새 판을 받으면 첫 화면에서 저절로 바꾼�
 const ACT = {
   home: () => go('home'), begin: opened, back, resume: () => { briefed = ''; go('run'); }, next: step, depart: () => { const id = at.split(':')[1]; if (pick.length === findSub(D.B, id).team) enter(id, [...pick]); }, retry: () => { const id = trail.at(-1)?.split(':')[1]; at = 'home'; trail = []; go(id ? `sub:${id}` : 'home'); },
   veil: () => G.veiled(app), pdf: (b) => G.pdf(b), turn: (b) => { const { id, done } = b.dataset; if (done && !S.note.includes(done)) { S.note = [...S.note, done]; keep(); } if (!id) return back(); at = `guide:${id}`; const ch = `guide:${id.split('.')[0]}`; if (/^guide:\d-\d$/.test(trail.at(-1) ?? '')) trail[trail.length - 1] = ch; render(); },
-  talk: () => { const p = D.cast[S.mate]; line++; $('#talk').innerHTML = `<b>${p.name}</b>${esc(p.hi[line % 3])}`; live(p.hi[line % 3]); $('.desk .fig').innerHTML = portrait(S.mate, { mood: [warm(S.mate), 2, 3][line % 3], name: p.name }); },
+  talk: () => { const p = D.cast[S.mate]; line++; $('#talk').innerHTML = `<b>${p.name}</b>${esc(p.hi[line % 3])}`; live(p.hi[line % 3]); const v = $('.desk .fig .who'); setMood(v, S.mate, [warm(S.mate), 2, 3][line % 3]); reactPortrait(v, 'tap'); },
   tale: (b) => { at = 'tales'; go(`story:${b.dataset.id}`); },
   save: async () => { const r = await DB.copy(S); if (r.ok) return toast('저장했습니다. 이어하기 링크를 복사했습니다.'); if (at !== 'load') go('load'); const t = $('#code'); t.value = r.text; t.select(); $('#mvmsg').textContent = '저장했습니다. 이 창에서는 자동 복사가 막혀 있습니다. 위 링크를 길게 눌러 복사하십시오.'; },
   refresh: async () => { toast('새 판을 확인하고 있습니다.'); keep(); await Promise.race([newest(), new Promise((ok) => setTimeout(ok, 15000))]); location.reload(); },
@@ -135,7 +135,7 @@ document.addEventListener('click', (e) => {
   if (d.go) go(d.go); else if (d.way) { S.run = choose(D.bank, D.B, S.log, S.tick, S.run, Number(d.way)); keep(); draw(); } else if (d.drill) begin({ mate: S.mate, concept: d.drill, choice: !stageOpen(D.B, S.star, 4) }); else if (d.train) go(`practice:${d.train}`);
   else if (d.stage) { const n = Number(d.stage); if (n >= 1 && n <= D.B.stages.length) { shown = n; home(true); $(`.turn[data-stage="${n + 1}"]:not(:disabled),.turn`)?.focus({ preventScroll: true }); } } else if (d.solo) { if (at.startsWith('sub:')) enter(at.split(':')[1], [d.solo]); }
   else if (d.pick) { const u = findSub(D.B, at.split(':')[1]), y = app.scrollTop; pick = pick.includes(d.pick) ? pick.filter((m) => m !== d.pick) : [...pick, d.pick].slice(-u.team); render(); app.scrollTop = y; $(`[data-pick="${d.pick}"]`)?.focus({ preventScroll: true }); }
-  else if (d.poke) { const p = D.cast[d.poke]; line++; const k = line % 9, m = [3, 2, 3, warm(d.poke), warm(d.poke), warm(d.poke), 1, 1, 1][k]; b.innerHTML = portrait(d.poke, { mood: m, name: p.name }); $('#talk').textContent = [...p.hi, ...p.good, ...p.bad][k]; } else ACT[d.act]?.(b);
+  else if (d.poke) { const p = D.cast[d.poke]; line++; const k = line % 9, m = [3, 2, 3, warm(d.poke), warm(d.poke), warm(d.poke), 1, 1, 1][k]; const v = $('.who', b); setMood(v, d.poke, m); reactPortrait(v, 'tap'); $('#talk').textContent = [...p.hi, ...p.good, ...p.bad][k]; } else ACT[d.act]?.(b);
 });
 app.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.plot,.veil mark')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 app.addEventListener('input', (e) => { if (e.target.id === 'find') { const h = K.find(D, S, e.target.value); $('#found').innerHTML = h; $('#shelf').hidden = !!h; } if (e.target.id === 'gfind') { const h = G.find(S, e.target.value); $('#gfound').innerHTML = h; $('#gshelf').hidden = !!h; } });

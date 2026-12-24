@@ -30,7 +30,7 @@ mark{background:none;color:var(--blue);font-weight:700}small{font-size:.875rem}
 .land{position:relative;overflow:hidden;--sky:#a9d3f0}.home.dawn .land{--sky:#f3d3c6}.home.dusk .land{--sky:#f0ab8c}.home.night .land{--sky:#27305e}.land{background:var(--sky);border-block:3px solid var(--ink)}
 .sky i{position:absolute;top:calc(8% + 7%*var(--k,0));height:12px;width:84px;background:#fff;box-shadow:12px -9px #fff,30px 9px #fff;opacity:.7;animation:drift 70s linear infinite}.sky i:nth-child(2){--k:2;animation-delay:-30s;width:56px}.sky i:nth-child(3){--k:1;animation-delay:-52s}.night .sky i{opacity:.12}
 @keyframes drift{from{transform:translateX(-100px)}to{transform:translateX(1400px)}}
-.mapw{position:relative;width:100%;aspect-ratio:504/384}.map,.over{position:absolute;inset:0;width:100%;height:100%;display:block}.walker.on{animation:hop 1.6s steps(2) infinite}@keyframes hop{50%{transform:translateY(-3px)}}.plot{cursor:pointer;outline:none}.plot:focus-visible .floor{stroke:var(--blue);stroke-width:3}.plot:hover .floor,.plot.here .floor{stroke:var(--blue);stroke-width:1.6}
+.mapw{position:relative;width:100%;aspect-ratio:504/384}.map,.over{position:absolute;inset:0;width:100%;height:100%;display:block}.walker.on image{transform-box:fill-box;transform-origin:50% 100%;animation:map-breathe 2.5s ease-in-out infinite}@keyframes map-breathe{50%{transform:scaleY(.974)}}.plot{cursor:pointer;outline:none}.plot:focus-visible .floor{stroke:var(--blue);stroke-width:3}.plot:hover .floor,.plot.here .floor{stroke:var(--blue);stroke-width:1.6}
 .tag rect{fill:#fff;stroke:#1b1a3a;stroke-width:1.6;rx:0}.tag text{font:700 11.5px "Pretendard Variable",Pretendard,sans-serif;fill:var(--ink)}.plot.here .tag rect{fill:var(--blue)}.plot.here .tag text{fill:#fff}.walker{pointer-events:none}
 .desk{display:grid;grid-template-columns:minmax(112px,36%) 1fr;gap:16px;padding:16px;align-items:end}.desk .fig{height:236px}.fig{display:block;min-width:0}
 .desk .say{display:grid;gap:10px}.day{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}.day span{color:var(--sub)}
@@ -71,3 +71,11 @@ mark{background:none;color:var(--blue);font-weight:700}small{font-size:.875rem}
 .role{display:inline-block;margin-left:8px;padding:2px 8px;font-size:.8125rem;font-style:normal;font-weight:700;line-height:1.4;color:#fff;background:var(--blue)}.role.red{background:var(--red)}.role.yellow{background:var(--yel);color:var(--ink)}.job .role{margin:0 8px 0 0}
 
 .lock{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:360px;margin:15vh auto 0;padding:0 24px}.lock label{font-weight:600}.lock input{width:100%;min-width:0;min-height:48px;padding:8px 12px;border:0;background:var(--paper);box-shadow:var(--box);border-radius:0}.lock p{min-height:1.55em}
+
+/* 공통 치비 호흡: 몸과 표정이 한 SVG에서 움직이고 발은 바닥에 남는다. */
+.desk .fig>.who,.who1 .fig>.who,.duo .fig>.who,.mug>.who,.act .pose>.who,.hero>.chibi,.me>.chibi{transform-origin:50% 100%}
+@media(prefers-reduced-motion:no-preference){
+  .desk .fig>.who,.who1 .fig>.who,.duo .fig>.who,.act .pose>.who{animation:cast-breathe 3.4s var(--idle-delay,0s) ease-in-out infinite}
+  .tale.enter .act .pose>.who{animation-play-state:paused}
+}
+@keyframes cast-breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.987)}}

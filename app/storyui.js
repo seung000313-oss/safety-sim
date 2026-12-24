@@ -1,6 +1,6 @@
 // 이야기 화면: 목록, 대화, 끝난 뒤의 정리. 대본과 진행은 core/story.js가 맡는다
 import { $, $$, esc, icon, live, top, el, anim, loop, still, PACE } from './ui.js';
-import { portrait } from './art.js';
+import { portrait, setMood, reactPortrait } from './art.js';
 import { pixel, paint } from './scene.js';
 import { backdrop, weather, signArt } from './backdrop.js';
 import { type } from './stageui.js';
@@ -27,7 +27,7 @@ let off = null;
 export const stop = () => { off?.(); off = null; };
 const TUNE = { dawn: 'calm', day: 'calm', boom: 'calm', dusk: 'warm', night: 'warm', spark: 'tense', rain: 'warm', windy: 'tense', storm: 'tense' };
 export function play(root, { D, id, get, next, choose, skip, onEnd, sfx }) {
-  const ep = episode(D.B, id); top(`<h1>${esc(ep.title)}</h1>`); let dead = false, bg = '', sky = '', place = '', pic = '', wx = () => {}, full = null, busy = 0, auto = false, wait = 0; const cast = new Map();
+  const ep = episode(D.B, id); top(`<h1>${esc(ep.title)}</h1>`); let dead = false, bg = '', sky = '', place = '', pic = '', wx = () => {}, full = null, busy = 0, auto = false, wait = 0; const cast = new Map(); let previousSpeaker = '';
   root.innerHTML = `<section class="tale"><div class="bd" aria-hidden="true"></div><canvas class="wx" width="160" height="160" aria-hidden="true"></canvas><div class="acts3" aria-hidden="true"></div><div class="evcg" aria-hidden="true" hidden></div><div class="dip" aria-hidden="true"></div><div class="white" aria-hidden="true"></div><div class="talkbox"><b id="nm"></b><p id="line"></p><div class="tools"><button data-k="log">${icon('book')}지난 대사</button><button data-k="auto" aria-pressed="false">${icon('auto')}자동</button>${get().tale[id].ends || id.startsWith('m-') ? `<button data-k="skip">${icon('right')}건너뛰기</button>` : ''}<button class="nx" data-k="next">다음</button></div></div></section>`;
   const box = $('.tale', root), stage = $('.acts3', root), white = () => { if (!still()) anim($('.white', root), [{ opacity: 0.85 }, { opacity: 0 }], 420); sfx('crack'); };
   off = () => { dead = true; wx(); clock(); full?.(); }; const clock = loop((dt) => { if (!auto || dead || $('.cover', root)) return; wait -= dt; if (wait <= 0) go(); });
@@ -42,13 +42,24 @@ export function play(root, { D, id, get, next, choose, skip, onEnd, sfx }) {
     if (l.includes('up')) for (const [e, k] of [[$('.bd', root), 9], [stage, 16], [$('.evcg', root), 9]]) if (!still()) anim(e, [{ translate: `0 ${-k}%` }, { translate: '0 0' }], 1500, { fill: 'none', easing: 'cubic-bezier(.3,0,.2,1)' });
     if (l.includes('red')) flash(box, '#d3121f', 420); const s = l.find((t) => t.startsWith('snd:')); if (s) sfx(s.slice(4)); hold(l.includes('hush') ? F.duck.hush : F.duck.say);
   };
-  const people = (v, who, act) => { let born = null; // 말하는 사람을 앞으로 내고 나머지는 어둡게 둔다
+  const people = (v, who, act) => { let born = null; box.dataset.n = v.on.length; // 말하는 사람을 앞으로 내고 나머지는 어둡게 둔다
     for (const [m, e] of cast) if (!v.on.includes(m)) { cast.delete(m); anim(e, [{ opacity: 1 }, { opacity: 0 }], 200).then(() => e.remove()); }
-    v.on.forEach((m, i) => { let e = cast.get(m); if (!e) { e = el(`<div class="act" data-m="${m}"><div class="pose"></div></div>`); cast.set(m, e); stage.append(e); if (ep.id === `m-${m}`) born = e; else anim(e, [{ opacity: 0, translate: `${i ? 40 : -40}px 0` }, { opacity: 1, translate: '0 0' }], 320); }
-      const mood = v.mood[m] ?? 3; if (e.dataset.mood !== String(mood)) { e.dataset.mood = mood; $('.pose', e).innerHTML = portrait(m, { mood, name: D.cast[m].name }); }
-      e.style.setProperty('--x', `${(i + 1) / (v.on.length + 1) * 100}%`); e.classList.toggle('dim', !!who && who !== m); e.classList.toggle('say', who === m); });
+    v.on.forEach((m, i) => { const x = (i + 1) / (v.on.length + 1) * 100, mood = v.mood[m] ?? 3; let e = cast.get(m);
+      if (!e) {
+        e = el(`<div class="act" data-m="${m}"><div class="pose">${portrait(m, { mood, name: D.cast[m].name })}</div></div>`);
+        e.style.setProperty('--x', `${x}%`); e.style.setProperty('--idle-delay', `${-i * .7}s`);
+        cast.set(m, e); stage.append(e);
+        if (ep.id === `m-${m}`) born = e;
+        else anim(e, [{ opacity: 0, translate: `${i ? 28 : -28}px 2px` }, { opacity: 1, translate: '0 0' }], 320, { fill: 'none', easing: 'cubic-bezier(.21,.72,.32,1)' });
+      } else setMood($('.pose .who', e), m, mood);
+      e.style.setProperty('--x', `${x}%`); e.classList.toggle('dim', !!who && who !== m); e.classList.toggle('say', who === m);
+    });
+    if (who && who !== previousSpeaker && !born && !act.includes('hop') && !act.includes('shake')) {
+      reactPortrait($('.pose .who', cast.get(who)));
+    }
+    previousSpeaker = who;
     if (born) { busy = performance.now() + enter(box, ep.who[0], $('.pose', born), sfx); }
-    const on = (k) => act.includes(k); box.classList.toggle('near', on('near')); box.dataset.n = v.on.length; if (on('flash')) white(); if (who && act.length) { const e = $('.pose', cast.get(who)); if (on('hop')) { anim(e, [{ translate: '0 0' }, { translate: '0 -5%' }, { translate: '0 0' }], 260, { fill: 'none' }); sfx('hop'); } if (on('shake')) { anim(e, [0, -3, 3, -2, 2, 0].map((x) => ({ translate: `${x}% 0` })), 320, { fill: 'none' }); sfx('thud'); } }
+    const on = (k) => act.includes(k); box.classList.toggle('near', on('near')); if (on('flash')) white(); if (who && act.length) { const e = cast.get(who) && $('.pose', cast.get(who)); if (on('hop') && e) { anim(e, [{ translate: '0 0' }, { translate: '0 1%', offset: .14 }, { translate: '0 -3.8%', offset: .52 }, { translate: '0 0', offset: .85 }, { translate: '0 0' }], 320, { fill: 'none', easing: 'cubic-bezier(.22,.58,.4,1)' }); sfx('hop'); } if (on('shake') && e) { anim(e, [0, -2, 2, -1.2, 0.6, 0].map((x) => ({ translate: `${x}% 0` })), 320, { fill: 'none' }); sfx('thud'); } }
   };
   const draw = () => {
     if (dead) return; const v = look(D.B, get(), id); if (!v) { stop(); return onEnd(); } if (v.beat.bg) { next(); return draw(); }
