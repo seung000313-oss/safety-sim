@@ -10,15 +10,12 @@
    "belt",
    "wire",
    "letters",
-   "radio",
    "flash",
    "recall",
    "patrol",
    "fire"
   ],
-  "boss": [
-   "essay"
-  ],
+  "boss": ["climb", "crane", "recall", "flash"],
   "q": 3,
   "subs": [
    {

@@ -16,7 +16,7 @@ import * as DB from './store.js';
 import { unlockBank } from './lock.js';
 import { sfx, setSound, unlock } from './audio.js';
 
-const app = $('#app'), D = {}; let S, at = 'home', trail = [], line = 0, briefed = '', shown = 1, pick = [], after = null, offer = null;
+const app = $('#app'), D = {}; let S, at = 'home', trail = [], line = 0, briefed = '', shown = 1, pick = [], after = null, offer = null, fresh = false; // fresh: 새 판을 내려받아 다시 열기만 하면 되는 상태
 const load = async (f) => { const r = await fetch(`data/${f}.json`); if (!r.ok) throw Error(f); return r.json(); };
 document.documentElement.classList.toggle('app', navigator.standalone === true || matchMedia('(display-mode:standalone)').matches); // 홈 화면에서 연 앱
 const keep = () => { DB.keep(S); }, seed = () => SEED ?? crypto.getRandomValues(new Uint32Array(1))[0], phase = (p) => { document.body.dataset.phase = p; }, toTop = () => { app.scrollTop = 0; };
@@ -35,6 +35,7 @@ function back() { const c = $('.cover [data-act=stay]', app); if (c) return c.cl
 addEventListener('popstate', () => { if (at === 'home') return; back(); if (at !== 'home') history.pushState({ in: 1 }, ''); });
 
 function home(stay = false) {
+  if (fresh && !offer) { fresh = false; keep(); return location.reload(); }
   phase('home'); at = 'home'; trail = []; const next = nextSub(D.B, S.star); if (S.run?.sub && !stay) shown = findSub(D.B, S.run.sub).stage;
   app.innerHTML = U.home(D, S, shown, { mate: S.mate, line, next: subOpen(D.B, S.star, next) ? next : '1-1', failed: DB.failed, legal: LEGAL }); paint(app);
 }
@@ -90,18 +91,31 @@ async function restore(text, quiet) { // 링크나 코드에서 기록을 읽는
   offer = v; if (!DB.worth(S) || JSON.stringify(v) === JSON.stringify(S)) { ACT.take(); return true; } P.stop(); T.stop(); if (at === 'run' || at.startsWith('story:')) home(); $$('.cover', app).forEach((e) => e.remove()); app.insertAdjacentHTML('beforeend', K.choice(D, S, v)); $('[data-act=take]', app).focus(); return true;
 }
 const warm = (k) => { const f = faceOf(D.B, 3, S.bond[k] ?? 0); return f === 4 && !S.bond[k] ? 3 : f; }; // 말을 걸 때의 표정. 호감도를 따른다
+async function newest() { // 새 판이 있으면 다 받을 때까지 기다린다
+  try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); const w = r?.installing; if (w) await new Promise((ok) => w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') ok(); })); } catch { /* 통신이 끊기면 지금 판을 다시 연다 */ }
+}
+function watch(sw) { // 새 판을 받으면 첫 화면에서 저절로 바꾼다. 문제를 푸는 중에는 기다린다
+  if (sw.controller) sw.addEventListener('controllerchange', () => { fresh = true; if (at === 'home') home(); });
+  sw.register('sw.js').catch(() => {}); document.addEventListener('visibilitychange', () => { if (!document.hidden) sw.getRegistration().then((r) => r?.update()).catch(() => {}); });
+}
 const ACT = {
   home: () => go('home'), back, resume: () => { briefed = ''; go('run'); }, next: step, depart: () => { const id = at.split(':')[1]; if (pick.length === findSub(D.B, id).team) enter(id, [...pick]); }, retry: () => { const id = trail.at(-1)?.split(':')[1]; at = 'home'; trail = []; go(id ? `sub:${id}` : 'home'); },
   talk: () => { const p = D.cast[S.mate]; line++; $('#talk').innerHTML = `<b>${p.name}</b>${esc(p.hi[line % 3])}`; live(p.hi[line % 3]); $('.desk .fig').innerHTML = portrait(S.mate, { mood: [warm(S.mate), 2, 3][line % 3], name: p.name }); },
   tale: (b) => { at = 'tales'; go(`story:${b.dataset.id}`); },
   save: async () => { const r = await DB.copy(S); if (r.ok) return toast('저장했습니다. 이어하기 링크를 복사했습니다.'); if (at !== 'load') go('load'); const t = $('#code'); t.value = r.text; t.select(); $('#mvmsg').textContent = '저장했습니다. 이 창에서는 자동 복사가 막혀 있습니다. 위 링크를 길게 눌러 복사하십시오.'; },
+  refresh: async () => { toast('새 판을 확인하고 있습니다.'); keep(); await Promise.race([newest(), new Promise((ok) => setTimeout(ok, 15000))]); location.reload(); },
   import: () => restore($('#code').value), take: () => { S = offer; offer = null; setSound(S.set.sound); keep(); const n = Object.keys(S.log).length; shown = findSub(D.B, nextSub(D.B, S.star)).stage; go('home'); toast(`불러왔습니다. 푼 문제 ${n}개`); }, stay: () => { offer = null; $$('.cover', app).forEach((e) => e.remove()); },
   wipe: (b) => { if (b.dataset.sure) { S = empty(D.B); keep(); b.textContent = '지웠습니다'; b.disabled = true; } else { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지워집니다'; } },
 };
+let tap = { t: -1e9, x: 0, y: 0, at: '' };
+function twice(e) { // 화면이 바뀐 직후 같은 자리를 한 번 더 누른 것은 두 번 누르기로 보고 넘긴다. 바로 근무가 시작되는 동료와 갈림길 단추에만 쓴다
+  const was = tap; if (!e.isTrusted || !e.clientX) return false; tap = { t: e.timeStamp, x: e.clientX, y: e.clientY, at };
+  return !!e.target.closest('[data-solo],[data-way]') && e.timeStamp - was.t < 350 && was.at !== at && Math.hypot(e.clientX - was.x, e.clientY - was.y) < 12;
+}
 document.addEventListener('click', (e) => {
-  const b = e.target.closest?.('[data-go],[data-act],[data-way],[data-drill],[data-poke],[data-stage],[data-solo],[data-pick],[data-train]'); if (!b || b.disabled || !S) return; const d = b.dataset;
+  const b = e.target.closest?.('[data-go],[data-act],[data-way],[data-drill],[data-poke],[data-stage],[data-solo],[data-pick],[data-train]'); if (!b || b.disabled || !S || twice(e)) return; const d = b.dataset;
   if (d.act === 'hint' || d.act === 'go' || (d.act === 'next' && S.run?.phase !== 'rested')) return; sfx('tap'); // 문제 화면이 직접 맡는 단추
-  if (d.go) go(d.go); else if (d.way) { S.run = choose(D.bank, D.B, S.log, S.tick, S.run, Number(d.way)); keep(); draw(); } else if (d.drill) begin({ mate: S.mate, concept: d.drill }); else if (d.train) go(`practice:${d.train}`);
+  if (d.go) go(d.go); else if (d.way) { S.run = choose(D.bank, D.B, S.log, S.tick, S.run, Number(d.way)); keep(); draw(); } else if (d.drill) begin({ mate: S.mate, concept: d.drill, choice: !stageOpen(D.B, S.star, 4) }); else if (d.train) go(`practice:${d.train}`);
   else if (d.stage) { const n = Number(d.stage); if (n >= 1 && n <= D.B.stages.length) { shown = n; home(true); $(`.turn[data-stage="${n + 1}"]:not(:disabled),.turn`)?.focus({ preventScroll: true }); } } else if (d.solo) { if (at.startsWith('sub:')) enter(at.split(':')[1], [d.solo]); }
   else if (d.pick) { const u = findSub(D.B, at.split(':')[1]), y = app.scrollTop; pick = pick.includes(d.pick) ? pick.filter((m) => m !== d.pick) : [...pick, d.pick].slice(-u.team); render(); app.scrollTop = y; $(`[data-pick="${d.pick}"]`)?.focus({ preventScroll: true }); }
   else if (d.poke) { const p = D.cast[d.poke]; line++; const k = line % 9, m = [3, 2, 3, warm(d.poke), warm(d.poke), warm(d.poke), 1, 1, 1][k]; b.innerHTML = portrait(d.poke, { mood: m, name: p.name }); $('#talk').textContent = [...p.hi, ...p.good, ...p.bad][k]; } else ACT[d.act]?.(b);
@@ -117,5 +131,5 @@ try {
   const [bank, zones, cast, balance, stages, clips, howto, tales] = await Promise.all([document.body.dataset.lock ? unlockBank(app, document.body.dataset.lock) : load('bank'), ...['zones', 'cast', 'balance', 'stages', 'clips', 'howto', 'story'].map(load)]), B = { ...balance, stages, story: tales }; Object.assign(D, { bank: index(bank, clips), zones, cast, B, howto }); D.bank.area = areas(B); setCast(cast);
   S = await DB.boot(D); setSound(S.set.sound); globalThis.__sim = { get s() { return S; }, D, round: () => round(D.bank, S.run), loops: loopCount, link: () => DB.copy(S).then((r) => r.text) }; shown = Math.max(...stages.filter((st) => stageOpen(B, S.star, st.id)).map((st) => st.id)); let was = ''; try { was = sessionStorage.getItem('safety-sim:at') ?? ''; } catch { /* 처음 연 창 */ }
   home(); if (!(await fromLink())) { if (was === 'run' && S.run) ACT.resume(); else if (was.startsWith('story:') && S.tale[was.slice(6)]?.now) { go('tales'); go(was); } } // 화면이 저절로 새로고침돼도 하던 문제나 이야기로 돌아온다
-  if ('serviceWorker' in navigator && document.body.dataset.build && location.protocol === 'https:' && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && document.body.dataset.build && location.protocol === 'https:' && !/claude/.test(location.hostname)) watch(navigator.serviceWorker);
 } catch (e) { console.error(e); app.innerHTML = '<p class="boot">자료를 불러오지 못했습니다. 새로고침해 주십시오.</p>'; }

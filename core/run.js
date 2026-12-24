@@ -1,18 +1,18 @@
 // 한 번의 근무. 갈림길 다섯 번과 종합 점검으로 끝난다. 상태는 저장할 수 있는 값으로만 이루어진다.
 import { rng } from './rng.js';
-import { FIRST, makeRound, grade } from './games.js';
+import { FIRST, WRITE, makeRound, grade } from './games.js';
 import { pickOne, stock } from './deck.js';
 import { findSub, inField, pairOf } from './stage.js';
 import { earn, bondLevel } from './bond.js';
 
 const has = (B, s, k) => (s.team ?? [s.mate]).some((m) => B.skill[m] === k); // 빨강 위험, 파랑 체력, 노랑 귀띔
 export const fields = (B, s, c) => (s.team ?? []).filter((m) => inField(B.field[m], c)); // 이 문제를 맡은 팀원
-export function newRun(bank, B, log, tick, { seed, mate, team = null, sub = null, zone = null, concept = null, day = 1, avoid = [] }) {
+export function newRun(bank, B, log, tick, { seed, mate, team = null, sub = null, zone = null, concept = null, day = 1, avoid = [], choice = false }) {
   const u = sub ? findSub(B, sub) : null, crew = u && u.lv > 1 ? team ?? [mate] : null, me = { mate, team: crew }, max = B.hp + (has(B, me, 'armor') ? 1 : 0);
-  const s = { v: 1, seed: seed >>> 0, rnd: seed >>> 0, mate, skill: B.skill[mate] ?? null, zone: sub ?? zone, concept, day, hp: max, max, hints: (crew ? 0 : B.hints) + (has(B, me, 'hint') ? 2 : 0), combo: 0, best: 0, bond: 0, own: {}, act: [], paid: [], score: 0, step: 0, phase: 'route', opts: [], node: null, log: [], games: [], ...(sub ? { sub, avoid } : {}), ...(crew ? { team: crew, use: Object.fromEntries(crew.map((m) => [m, 2])), gauge: 0 } : {}) };
+  const s = { v: 1, seed: seed >>> 0, rnd: seed >>> 0, mate, skill: B.skill[mate] ?? null, zone: sub ?? zone, concept, day, hp: max, max, hints: (crew ? 0 : B.hints) + (has(B, me, 'hint') ? 2 : 0), combo: 0, best: 0, bond: 0, own: {}, act: [], paid: [], score: 0, step: 0, phase: 'route', opts: [], node: null, log: [], games: [], ...(sub ? { sub, avoid } : {}), ...(choice ? { choice } : {}), ...(crew ? { team: crew, use: Object.fromEntries(crew.map((m) => [m, 2])), gauge: 0 } : {}) };
   return concept ? { ...s, phase: 'play', node: { kind: 'drill', left: 5 }, q: next(bank, B, log, tick, { ...s, node: { kind: 'drill' } }) } : { ...s, opts: route(bank, B, log, tick, s) };
 }
-const plays = (B, s) => (s.sub ? findSub(B, s.sub).games : FIRST), asks = (B, s) => (s.sub ? findSub(B, s.sub).q : B.questions), level = (B, s) => (s.sub ? findSub(B, s.sub).lv : 1);
+const plays = (B, s) => (s.sub ? findSub(B, s.sub).games : s.choice ? FIRST.filter((g) => !WRITE.includes(g)) : FIRST), asks = (B, s) => (s.sub ? findSub(B, s.sub).q : B.questions), level = (B, s) => (s.sub ? findSub(B, s.sub).lv : 1);
 // 갈림길에 놀이 두 개와, 두 번째·네 번째에는 휴게소나 위험 작업을 놓는다
 function route(bank, B, log, tick, s) {
   const PLAY = plays(B, s), Q = asks(B, s), lv = level(B, s), r = rng(s.seed + s.step * 7919 + 1), zones = Object.values(B.zonesOf).flat(), fresh = PLAY.filter((g) => !s.games.includes(g) && stock(bank, log, tick, g, s.zone, lv) >= Q), any = PLAY.filter((g) => g !== s.games.at(-1) && stock(bank, {}, 0, g, s.zone, lv) >= Q), games = r.shuffle(fresh.length >= 3 ? fresh : any.length >= 2 ? any : PLAY);
@@ -23,9 +23,9 @@ function route(bank, B, log, tick, s) {
   return out;
 }
 function next(bank, B, log, tick, s, skip = []) { // 지난번에 나온 문제는 다른 문제가 다 떨어졌을 때만 낸다
-  const r = rng(s.rnd + s.log.length * 104729 + s.step * 31 + 5 + skip.length * 13), used = [...s.log.map((l) => l.id), ...skip], recent = used.slice(-3).map((id) => bank.byId.get(id)?.c), n = s.node, lv = level(B, s), PLAY = plays(B, s), boss = s.sub ? findSub(B, s.sub).boss : ['essay'];
-  const games = n.kind === 'boss' ? boss : n.kind === 'drill' ? r.shuffle(PLAY) : [n.game], more = lv > 1 ? r.shuffle([...PLAY, ...boss].filter((g) => !games.includes(g))) : ['essay'], areas = [...new Set([n.zone ?? s.zone, s.zone, s.concept ? undefined : null])].filter((z) => z !== undefined);
-  for (const old of s.avoid?.length ? [s.avoid, []] : [[]]) for (const zone of lv > 1 ? areas : [undefined]) for (const game of [...games, ...more]) for (const z of zone === undefined ? areas : [zone]) {
+  const r = rng(s.rnd + s.log.length * 104729 + s.step * 31 + 5 + skip.length * 13), used = [...s.log.map((l) => l.id), ...skip], recent = used.slice(-3).map((id) => bank.byId.get(id)?.c), n = s.node, lv = level(B, s), PLAY = plays(B, s), boss = s.sub ? findSub(B, s.sub).boss : ['essay'], wide = !!s.sub; // 구역 근무는 그 스테이지의 놀이 안에서만 고른다
+  const games = n.kind === 'boss' ? r.shuffle(boss) : n.kind === 'drill' ? r.shuffle(PLAY) : [n.game], more = wide ? r.shuffle([...PLAY, ...boss].filter((g) => !games.includes(g))) : ['essay'], areas = [...new Set([n.zone ?? s.zone, s.zone, s.concept ? undefined : null])].filter((z) => z !== undefined);
+  for (const old of s.avoid?.length ? [s.avoid, []] : [[]]) for (const zone of wide ? areas : [undefined]) for (const game of [...games, ...more]) for (const z of zone === undefined ? areas : [zone]) {
     if (old.length && z === null && s.zone) continue; const got = pickOne(bank, log, tick, { game, zone: z, concept: s.concept, used: [...used, ...old], recent: s.concept ? [] : recent, r, lv }); if (got) return { game, ...got, ...(lv > 1 ? { lv } : {}) };
   }
   return null;

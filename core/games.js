@@ -50,6 +50,7 @@ export const GAMES = {
   ...PUZZLES,
 };
 export const FIRST = ['climb', 'crane', 'gauge', 'belt', 'wire', 'letters', 'radio', 'flash', 'recall', 'patrol', 'fire']; // 첫 스테이지의 놀이
+export const WRITE = ['radio', 'essay', 'cipher', 'cross', 'fix', 'explain', 'video']; // 답을 직접 쓰는 놀이. 4스테이지부터 나온다
 export const IDS = Object.keys(GAMES), memo = new WeakMap();
 export function fit(bank, game) { // 놀이마다 낼 수 있는 문제. 문제은행이 바뀌지 않으므로 한 번만 고른다
   const m = memo.get(bank) ?? memo.set(bank, {}).get(bank); return (m[game] ??= bank.items.filter((q) => GAMES[game].can(q, bank)));
