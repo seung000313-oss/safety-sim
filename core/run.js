@@ -2,7 +2,7 @@
 import { rng } from './rng.js';
 import { FIRST, WRITE, makeRound, grade } from './games.js';
 import { pickOne, stock } from './deck.js';
-import { findSub, inField, pairOf } from './stage.js';
+import { findSub, inField, need, pairOf } from './stage.js';
 import { earn, bondLevel } from './bond.js';
 
 const has = (B, s, k) => (s.team ?? [s.mate]).some((m) => B.skill[m] === k); // 빨강 위험, 파랑 체력, 노랑 귀띔
@@ -63,11 +63,15 @@ export function answer(bank, B, log, tick, s, a) {
   const n = { ...s, hp, combo, best, ...got, act: [], score: s.score + Math.round(score * 100), node: { ...s.node, left: s.node.left - 1 }, log: [...s.log, { id: s.q.id, g: s.q.game, s: score }], phase: 'judged', hinted: false, ...(s.team ? { fx: {}, gauge: ok ? Math.min(B.gauge, s.gauge + 1 + (mine ? 1 : 0) + (risk ? 1 : 0)) : s.gauge } : {}) };
   return { s: n, log: { ...log, [s.q.id]: [old[0] + 1, old[1] + (ok ? 1 : 0), T, ok] }, tick: T, result: { ok, score, hurt } };
 }
+const hits = (B, s) => s.log.filter((l) => l.s >= B.pass).length;
+export function alive(B, s) { // 남은 문제를 모두 맞히면 최저 통과 기준에 닿는가. 닿으면 체력이 0이어도 근무를 잇는다
+  const left = s.node.left + (s.node.kind === 'boss' ? 0 : (B.steps - 1 - s.step) * asks(B, s) + B.boss); return hits(B, s) + left >= need(B, s.log.length + left, 0);
+}
 export function advance(bank, B, log, tick, s) {
   if (s.phase === 'judged') {
-    if (s.hp <= 0) return { ...s, phase: 'end', q: null, clear: false };
+    if (s.hp <= 0 && !alive(B, s)) return { ...s, phase: 'end', q: null, clear: false };
     if (s.node.left > 0) { const q = next(bank, B, log, tick, s); if (q) return { ...s, phase: 'play', q }; }
-    if (s.node.kind === 'boss' || s.node.kind === 'drill') return { ...s, phase: 'end', q: null, clear: true };
+    if (s.node.kind === 'boss' || s.node.kind === 'drill') return { ...s, phase: 'end', q: null, clear: s.node.kind === 'drill' || hits(B, s) >= need(B, s.log.length, 0) };
   } else if (s.phase !== 'rested') return s;
   const t = { ...s, step: s.step + 1, q: null, node: null };
   if (t.step >= B.steps) { const u = { ...t, node: { kind: 'boss', left: B.boss }, phase: 'play' }; return { ...u, q: next(bank, B, log, tick, u) }; }

@@ -2,7 +2,7 @@ import { $, $$, esc, icon, live, top, toast, SEED, loopCount } from './ui.js';
 import { index } from '../core/parts.js';
 import { newRun, choose, answer, advance, round, hint, useSkill, coop, faceOf } from '../core/run.js';
 import { bondLevel } from '../core/bond.js';
-import { findSub, areas, owned, nextSub, stageOpen, subOpen, settle, pairOf } from '../core/stage.js';
+import { need, findSub, areas, owned, nextSub, stageOpen, subOpen, settle, pairOf } from '../core/stage.js';
 import { fit, makeRound, grade } from '../core/games.js';
 import { empty } from '../core/save.js';
 import { portrait, chibi, setCast } from './art.js';
@@ -81,8 +81,8 @@ function finish(s) {
   const show = () => { phase('clear'); U.clear(app, { D, u, ev, bond: rose, bonds: S.bond, next: fresh || ev.passed, sfx, onNext: () => after(), onAgain: () => { if (ev.mate) return after(); at = 'home'; trail = []; go(`sub:${s.sub}`); }, onList: () => list(s, rose, ev, show) }); }; show();
 }
 function list(s, rose, ev, ret = null) { // 푼 문제. 체력이 다했거나 개념 연습이 끝났을 때는 이 화면으로 끝난다
-  phase('end'); const p = D.cast[s.mate], drill = !!s.concept; top(`<h1>${ret ? '푼 문제' : drill ? '연습 끝' : s.clear ? '퇴근' : '조기 퇴근'}</h1>`);
-  app.innerHTML = `<main class="page end">${ret ? '' : `<div class="duo"><div class="fig">${portrait(s.mate, { mood: s.clear ? 'happy' : 'hurt', name: p.name })}</div><div><p class="bub"><b>${p.name}</b>${esc(p[s.clear ? 'good' : 'bad'][s.log.length % 3])}</p><dl class="nums"><div><dt>맞힘</dt><dd>${ev.ok}<small> / ${ev.all}</small></dd></div><div><dt>연속</dt><dd>${s.best}</dd></div><div><dt>호감도</dt><dd>+${ev.gain[s.mate]}</dd></div></dl></div></div>`}${rose.map((m) => `<p class="unlock">${icon('star')}${D.cast[m].name} 호감도 ${bondLevel(D.B, S.bond[m])}</p>`).join('')}<ul class="done">${s.log.map((l) => { const q = D.bank.byId.get(l.id); return `<li class="${l.s >= D.B.pass ? 'ok' : 'no'}"><details><summary>${icon(l.s >= D.B.pass ? 'ok' : 'no')}<span>${esc(q.p)}</span></summary>${K.model(q)}</details></li>`; }).join('')}</ul><div class="foot">${ret ? '<button class="btn pri" data-k="ret">결과로 돌아가기</button>' : s.sub ? `<button class="btn pri" data-act="retry">다시 도전</button>` : '<button class="btn pri" data-act="back">돌아가기</button>'}</div></main>`; toTop();
+  phase('end'); const p = D.cast[s.mate], drill = !!s.concept; top(`<h1>${ret ? '푼 문제' : drill ? '연습 끝' : s.clear ? '퇴근' : '기준 미달'}</h1>`);
+  app.innerHTML = `<main class="page end">${ret ? '' : `<div class="duo"><div class="fig">${portrait(s.mate, { mood: s.clear ? 'happy' : 'hurt', name: p.name })}</div><div><p class="bub"><b>${p.name}</b>${esc(p[s.clear ? 'good' : 'bad'][s.log.length % 3])}</p><dl class="nums"><div><dt>맞힘</dt><dd>${ev.ok}<small> / ${ev.all}</small></dd></div>${s.clear ? `<div><dt>연속</dt><dd>${s.best}</dd></div>` : `<div><dt>통과</dt><dd>${need(D.B, ev.all, 0)}</dd></div>`}<div><dt>호감도</dt><dd>+${ev.gain[s.mate]}</dd></div></dl></div></div>`}${rose.map((m) => `<p class="unlock">${icon('star')}${D.cast[m].name} 호감도 ${bondLevel(D.B, S.bond[m])}</p>`).join('')}<ul class="done">${s.log.map((l) => { const q = D.bank.byId.get(l.id); return `<li class="${l.s >= D.B.pass ? 'ok' : 'no'}"><details><summary>${icon(l.s >= D.B.pass ? 'ok' : 'no')}<span>${esc(q.p)}</span></summary>${K.model(q)}</details></li>`; }).join('')}</ul><div class="foot">${ret ? '<button class="btn pri" data-k="ret">결과로 돌아가기</button>' : s.sub ? `<button class="btn pri" data-act="retry">다시 도전</button>` : '<button class="btn pri" data-act="back">돌아가기</button>'}</div></main>`; toTop();
   $('[data-k=ret]', app)?.addEventListener('click', ret);
 }
 let drillN = 0;
