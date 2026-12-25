@@ -10,6 +10,7 @@ import { cutOf } from '../core/puzzles.js';
 import { ready, fields, paceOf } from '../core/run.js';
 import { crisisOf, danger } from '../core/crisis.js';
 import { sfx } from './audio.js';
+import { calculator } from './calc.js';
 import { F, shake, pop, flash, vignette, bits, freeze, fresh } from './fx.js';
 
 export const GAME = {
@@ -33,14 +34,14 @@ export function cutin(root, { who, text, cast, sec = 1 }) { // 기술과 협동�
 }
 const kit = (s, B, bank, cast) => (s.team ? `<div class="kit">${s.team.map((m) => `<button data-skill="${m}" class="${fields(B, s, bank.byId.get(s.q.id).c).includes(m) ? 'mine' : ''}" style="${tint(cast, m)}"${ready(bank, B, s, m) ? '' : ' disabled'} aria-label="${cast[m].name} ${cast[m].act.join(': ')}">${portrait(m, { face: true })}<span>${cast[m].act[0]}</span></button>`).join('')}${s.team.length > 1 ? `<button class="co" data-co style="--g:${s.gauge / B.gauge * 100}%"${s.gauge >= B.gauge ? '' : ' disabled'}>협동 ${s.gauge}/${B.gauge}</button>` : ''}</div>` : '');
 export function start(root, { x, s, q, B, bank, cast, calm, onDone, onHint, onSkill, draft = [], onDraft = () => {} }) {
-  stop(); if (x.sec && sums(q)) x = { ...x, sec: x.sec * B.calc }; if (x.sec) x = { ...x, sec: x.sec * paceOf(B, s) }; // 계산할 시간과 특성으로 얻은 시간
+  stop(); const math = sums(q); if (x.sec && math) x = { ...x, sec: x.sec * B.calc }; if (x.sec) x = { ...x, sec: x.sec * paceOf(B, s) }; // 계산할 시간과 특성으로 얻은 시간
   let mug = null; const offs = [], subs = [], keys = [], zone = q.c.split('.')[0], [title] = GAME[x.game], lead = { happy: 'blue', hurt: 'red' }, P = (m) => { const k = s.team ? s.team[0] : lead[m] ?? 'yellow'; mug?.setAttribute('style', tint(cast, k)); return portrait(k, { mood: m, name: cast[k].name, face: true }); };
   const says = (v) => [v.hinted || v.fx?.veil ? hintOf(bank, x) : '', v.fx?.cut ? cutOf(q, x) : '', [v.fx?.stop && '시간 멈춤', v.fx?.guard && '체력 보호', v.fx?.retry && '틀리면 한 번 더'].filter(Boolean).join(', ')].filter(Boolean).join('\n'), tipOff = (v) => !v.hints || v.hinted || v.fx?.veil;
   top(hud(s, B)); root.innerHTML = `<section class="play" data-game="${x.game}" style="--n:1"><div class="ask"><div class="mug">${P('calm')}</div><div class="paper"><p class="gname">${icon(x.game)}${title}<button class="btn sm tip" data-act="hint"${tipOff(s) ? ' disabled' : ''}>${icon('bulb')}<span>귀띔 ${s.hints}</span></button></p><h1>${esc(q.p)}</h1><p class="hinted" hidden></p></div>${kit(s, B, bank, cast)}</div><div class="time"><i></i></div><div class="field">${setOf(x.game, zone)}<div class="stage"></div></div></section>`;
-  const bar = $('.time i', root), stage = $('.stage', root), field = $('.field', root); let mood = 'calm', finished = false, halt = false, held = false, free = () => {}; const dots = bits(field), seen = new WeakSet(); mug = $('.mug', root); mug.setAttribute('style', tint(cast, s.team ? s.team[0] : 'yellow')); paint(root);
+  const bar = $('.time i', root), stage = $('.stage', root), field = $('.field', root); let mood = 'calm', finished = false, halt = false, held = false, free = () => {}, calc = null; const dots = bits(field), seen = new WeakSet(); mug = $('.mug', root); mug.setAttribute('style', tint(cast, s.team ? s.team[0] : 'yellow')); paint(root);
   const c = {
     q, bank, grade: (a) => grade(bank, x, a), mate: s.mate, team: s.team ?? [s.mate], cast, calm, dead: false, sfx, read: 1.2 + q.p.length / 16, draft, keep: (a) => { if (!c.dead) onDraft(a.map(String)); },
-    loop(fn) { offs.push(loop((dt) => { if (!c.dead && !halt && !held) fn(dt); })); },
+    loop(fn) { offs.push(loop((dt) => { if (!c.dead && !halt && !held && !calc?.on) fn(dt); })); },
     hit(good) { // 판정 순간: 소리, 멈칫, 알갱이, 흔들림. 멈춘 동안에는 제한 시간도 멈춘다
       sfx(good ? 'good' : 'bad'); queueMicrotask(() => { if (c.dead) return; const l = fresh(stage, seen, good ? '.ok' : '.no'); fresh(stage, seen, good ? '.no' : '.ok'); for (const e of l) { dots.at(e, good ? 'spark' : 'chip', Math.ceil(F.bits[good ? 'good' : 'bad'] / Math.min(2, l.length))); if (good) pop(e); } if (!good) shake(field); free(); held = true; const go = freeze(stage), t = c.after(F.stop, () => free()); free = () => { t(); go(); held = false; free = () => {}; }; });
     },
@@ -48,19 +49,20 @@ export function start(root, { x, s, q, B, bank, cast, calm, onDone, onHint, onSk
     cam(cx, cy = 0) { field.style.setProperty('--cx', cx.toFixed(3)); field.style.setProperty('--cy', cy.toFixed(3)); }, // 카메라. 먼 배경은 조금, 가까운 배경은 많이 움직인다
     after(sec, fn) { let t = sec; const off = loop((dt) => { t -= dt; if (t <= 0) { off(); if (!c.dead) fn(); } }); offs.push(off); return off; },
     wait: (sec) => new Promise((ok) => c.after(sec, ok)),
-    bar(sec, fn) { let left = sec; const all = left; if (calm) { bar.style.transform = 'scaleX(1)'; return { stop() {} }; } const off = loop((dt) => { if (halt || held || s.fx?.stop) return; left -= dt; bar.style.transform = `scaleX(${Math.max(0, left / all)})`; const low = left < all * 0.25; bar.classList.toggle('low', low); field.classList.toggle('hurry', low); if (left <= 0) { off(); field.classList.remove('hurry'); if (!c.dead) fn(); } }); offs.push(off); return { stop() { off(); field.classList.remove('hurry'); } }; },
+    bar(sec, fn) { let left = sec; const all = left; if (calm) { bar.style.transform = 'scaleX(1)'; return { stop() {} }; } const off = loop((dt) => { if (halt || held || calc?.on || s.fx?.stop) return; left -= dt; bar.style.transform = `scaleX(${Math.max(0, left / all)})`; const low = left < all * 0.25; bar.classList.toggle('low', low); field.classList.toggle('hurry', low); if (left <= 0) { off(); field.classList.remove('hurry'); if (!c.dead) fn(); } }); offs.push(off); return { stop() { off(); field.classList.remove('hurry'); } }; },
     face(m) { if (m === mood) return; mood = m; const k = s.team ? s.team[0] : lead[m] ?? 'yellow'; if (!setMood($('.who', mug), k, m)) mug.innerHTML = P(m); reactPortrait($('.who', mug), 'tap'); }, key: (fn) => keys.push(fn), resize: (fn) => subs.push(fn), scroll: () => { stage.scrollTop = 0; },
     done(a) { if (finished || c.dead) return; finished = true; c.kill(); onDone(a); },
-    kill() { free(); c.dead = true; dots.stop(); offs.forEach((f) => f()); removeEventListener('keydown', onKey); ro.disconnect(); },
+    kill() { free(); calc?.close(); c.dead = true; dots.stop(); offs.forEach((f) => f()); removeEventListener('keydown', onKey); ro.disconnect(); },
   };
-  const onKey = (e) => { if (e.target.matches?.('input,textarea') || c.dead) return; for (const k of keys) if (k(e)) { e.preventDefault(); return; } }; addEventListener('keydown', onKey);
-  const ro = new ResizeObserver(() => { for (const f of subs) if (!c.dead) f(); }); ro.observe(field); now = c;
+  const onKey = (e) => { if (e.target.matches?.('input,textarea') || c.dead) return; if (calc?.on) { if (calc.key(e)) e.preventDefault(); return; } for (const k of keys) if (k(e)) { e.preventDefault(); return; } }; addEventListener('keydown', onKey);
+  const ro = new ResizeObserver(() => { for (const f of subs) if (!c.dead) f(); if (!c.dead) calc?.room(); }); ro.observe(field); now = c;
   const tell = (v) => { const h = $('.hinted', root), t = says(v); h.hidden = !t; h.textContent = t; if (t) { live(t); requestAnimationFrame(() => h.scrollIntoView({ block: 'nearest' })); } }, sync = (v) => { s = v; tell(v); const b = $('[data-act=hint]', root); b.disabled = tipOff(v); $('span', b).textContent = `귀띔 ${v.hints}`; top(hud(v, B)); const k = $('.kit', root); if (k) k.outerHTML = kit(v, B, bank, cast); }; if (says(s)) tell(s);
   $('[data-act=hint]', root).addEventListener('click', () => { const v = onHint(); if (v) { c.face('hint'); sync(v); } });
   $('.ask', root).addEventListener('click', async (e) => {
     const b = e.target.closest('[data-skill],[data-co]'); if (!b || b.disabled || halt || finished || c.dead) return; const r = onSkill(b.dataset.skill ?? null); if (!r) return; halt = true;
     await cutin(root, { who: r.who, text: r.text, cast, sec: r.who.length > 1 ? 1.4 : 0.8 }); halt = false; if (r.redraw) return r.redraw(); if (!c.dead) sync(r.s);
   });
+  if (math) calc = calculator($('.play', root), { sfx, onToggle: (v) => { stage.inert = v; } }); // 켜 둔 동안에는 놀이와 제한 시간이 멈춘다
   VIEW[x.game](stage, x, c);
 }
 export function brief(root, { game, node, cast, team, onGo, steps, last }) {

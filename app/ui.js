@@ -5,7 +5,7 @@ export const live = (t) => { $('#live').textContent = t; };
 export const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const ln = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const I = {
-  back: `<path d="M15 5l-7 7 7 7" ${ln}/>`, menu: `<path d="M4 7h16M4 12h16M4 17h10" ${ln}/>`, close: `<path d="M6 6l12 12M18 6L6 18" ${ln}/>`, ok: `<path d="M5 13l5 5 9-11" ${ln}/>`, no: `<path d="M6 6l12 12M18 6L6 18" ${ln}/>`,
+  back: `<path d="M15 5l-7 7 7 7" ${ln}/>`, calc: `<path d="M5 3h14v18H5zM8 7h8M8 12h.1M12 12h.1M16 12h.1M8 16h.1M12 16h.1M16 16h.1" ${ln}/>`, menu: `<path d="M4 7h16M4 12h16M4 17h10" ${ln}/>`, close: `<path d="M6 6l12 12M18 6L6 18" ${ln}/>`, ok: `<path d="M5 13l5 5 9-11" ${ln}/>`, no: `<path d="M6 6l12 12M18 6L6 18" ${ln}/>`,
   book: `<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11" ${ln}/>`, redo: `<path d="M5 12a7 7 0 1 1 2 5M5 18v-5h5" ${ln}/>`, people: `<circle cx="9" cy="8" r="3.500" ${ln}/><path d="M3 20c0-5 12-5 12 0M16 5a3.500 3.500 0 0 1 0 6.500M18 15c2 .6 3 2 3 5" ${ln}/>`,
   chart: `<path d="M5 20V11M12 20V5M19 20v-6" ${ln}/>`, gear: `<path d="M4 7h9M17 7h3M4 17h3M11 17h9" ${ln}/><circle cx="15" cy="7" r="2.200" ${ln}/><circle cx="9" cy="17" r="2.200" ${ln}/>`, bulb: `<path d="M9 18h6M10 21h4M8.500 15C5 12 6 4 12 4s7 8 3.500 11z" ${ln}/>`, lock: `<rect x="5" y="11" width="14" height="9" rx="2" ${ln}/><path d="M8 11V8a4 4 0 0 1 8 0v3" ${ln}/>`,
   up: `<path d="M12 19V5M6 11l6-6 6 6" ${ln}/>`, down: `<path d="M12 5v14M6 13l6 6 6-6" ${ln}/>`, left: `<path d="M19 12H5M11 6l-6 6 6 6" ${ln}/>`, right: `<path d="M5 12h14M13 6l6 6-6 6" ${ln}/>`,
