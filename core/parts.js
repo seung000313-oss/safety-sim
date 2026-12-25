@@ -17,6 +17,12 @@ export function parts(q) {
     return { i, raw, text, keys, key: one, cue, cued: label.length >= 2, num: nums.length === 1 && one.length <= 14, term: !!one && /^[가-힣 ]{2,9}$/.test(one) && norm(one).length >= 2 };
   });
 }
+export const sums = (q) => !!q.f || (/구하|계산|산출/.test(q.p) && q.a.some((t) => /\d/.test(t)) && (q.p.match(/\d[\d,.]*/g) ?? []).length > 1); // 계산해야 답이 나오는 문제
+const nums = (s) => (s.match(NUM) ?? []).map((t) => t.replaceAll(',', ''));
+export function hush(q, ps) { // 계산 문제의 단서에서 다른 칸의 답을 그 칸의 이름으로 바꾼다. 문제에 이미 나온 숫자는 그대로 둔다
+  if (!sums(q)) return ps; const told = nums(q.p), names = new Map(); for (const p of ps) { const name = p.text.split(/[=≈]/)[0].replace(p.key ?? '', '').replace(/\d.*/, '').trim(); if (p.key && name) for (const v of nums(p.key)) if (!told.includes(v)) names.set(v, { i: p.i, name }); }
+  return ps.map((p) => ({ ...p, cue: p.cue.replace(/[=≈]\s*[\d.,]+\s*[A-Za-zΩ%가-힣]*\s*([=≈]\s*◯◯)/, '$1').replace(NUM, (t) => { const n = names.get(t.replaceAll(',', '')); return n && n.i !== p.i ? n.name : t; }) }));
+}
 export const twin = (a, b) => similar(a.cue.replace(/◯◯/g, ' '), b.cue.replace(/◯◯/g, ' ')) >= 0.6; // 앞뒤 말이 비슷해 답을 서로 바꿔도 말이 되는 빈칸
 export const unitOf = (key) => key.replace(NUM, '').replace(/\s/g, '');
 export function numberFoils(key, n, r, lv = 1, tail = '') { // 단위는 두고 숫자만 바꾼 값
@@ -37,7 +43,7 @@ export function index(items, clip = {}) { // clip: 개념마다 보여 줄 작�
   const byId = new Map(), terms = [], byConcept = new Map();
   items = items.map((q) => (typeof q.y === 'number' ? { ...q, y: [MADE[q.y]] } : q));
   for (const q of items) {
-    const p = parts(q); byId.set(q.id, { ...q, parts: p });
+    const p = hush(q, parts(q)); byId.set(q.id, { ...q, parts: p });
     (byConcept.get(q.c) ?? byConcept.set(q.c, []).get(q.c)).push(q.id);
     for (const x of p) if (x.term) terms.push({ t: x.key, c: q.c, z: q.c.split('.')[0], id: q.id, i: x.i });
   }

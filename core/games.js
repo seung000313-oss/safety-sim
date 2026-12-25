@@ -1,6 +1,6 @@
 // 놀이의 출제와 채점. 화면은 여기서 만든 문제를 그리고, 고른 결과를 grade로 돌려준다.
 import { rng } from './rng.js';
-import { foils, near, canBlank, chosung, norm, strip } from './parts.js';
+import { sums, foils, near, canBlank, chosung, norm, strip } from './parts.js';
 import { essay, ratio } from './mark.js';
 import { PUZZLES, tipOf } from './puzzles.js';
 export { essay };
@@ -60,7 +60,7 @@ export function makeRound(bank, game, id, seed, lv = 1) { // lv는 스테이지 
   const x = G.make(bank, q, rng(seed), lv); return G.valid && !G.valid(x) ? null : { game, id, ...x };
 }
 export const grade = (bank, x, a) => { try { return GAMES[x.game].grade(x, a, bank.byId.get(x.id)) || 0; } catch { return 0; } };
-export const sums = (q) => !!q.f || (/구하|계산|산출/.test(q.p) && q.a.some((t) => /\d/.test(t)) && (q.p.match(/\d[\d,.]*/g) ?? []).length > 1); // 계산해야 답이 나오는 문제
+export { sums };
 export const answersOf = (q) => q.a.map(strip);
 // 귀띔. 답을 다 보여 주지 않고 첫소리나 첫 숫자만 알려 준다
 export function hintOf(bank, x) {
