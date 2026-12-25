@@ -52,6 +52,7 @@ const SFX = {
   turn: () => tone(300, 900, 0.14, 0.14, 'square'),
   pull: () => { tone(180, 260, 0.14, 0.25, 'sawtooth'); },
   crack: () => { noise(0.12, 0.3); tone(900, 200, 0.1, 0.12, 'square'); },
+  steam: () => noise(0.32, 0.16),
   roll: () => { noise(0.25, 0.06); tone(300, 200, 0.3, 0.06); },
   win2: () => tone(440, 880, 0.22, 0.16, 'triangle'),
   miss: () => tone(260, 160, 0.2, 0.14, 'triangle'),

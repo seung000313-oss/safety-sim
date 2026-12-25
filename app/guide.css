@@ -1,8 +1,8 @@
 /* 개념서. 화면과 인쇄본(tools/pdf.mjs)이 함께 쓴다 */
 .gpart{margin-top:28px}.gph{display:flex;align-items:end;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:3px solid var(--ink)}.gpart h2{font-size:1.125rem;display:grid;gap:2px}.gall{margin-top:16px}.gpart h2 small{font-weight:400;color:var(--sub)}
-.p-guide .row b{flex:1;min-width:0}.p-guide .row small{color:var(--sub);font-variant-numeric:tabular-nums}.no{min-width:32px;color:var(--blue);font-weight:700;font-variant-numeric:tabular-nums}.wide{width:100%}.gi{min-height:52px}
+.p-guide .row b{flex:1;min-width:0}.p-guide .row small{color:var(--sub);font-variant-numeric:tabular-nums}.gno{min-width:32px;color:var(--blue);font-weight:700;font-variant-numeric:tabular-nums}.wide{width:100%}.gi{min-height:52px}
 .row .rd{color:var(--blue)}body[data-phase=guide] #ttl h1{font-family:inherit}
-.gname{font-size:1.375rem;line-height:1.35;padding-top:8px}.gintro{padding:8px 0 16px;color:var(--sub)}.glist{margin-top:16px;border-top:1px solid var(--line)}a.btn{color:inherit;text-decoration:none}
+.gintro{padding:8px 0 16px;color:var(--sub)}.glist{margin-top:16px;border-top:1px solid var(--line)}a.btn{color:inherit;text-decoration:none}
 .gart{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}.gart>h2{font-size:1.375rem;line-height:1.35;font-weight:700;padding-top:8px}.easy{font-size:1.0625rem;font-weight:600}
 .chipb{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;justify-self:start;background:var(--paper);border:2px solid var(--ink);font-weight:600}.chipb[aria-pressed=true]{background:var(--ink);color:#fff}
 .gart .film{position:relative;top:auto;width:min(100%,420px)}.real{margin:0;justify-self:center;width:min(100%,420px)}.real video{display:block;width:100%;background:#000}.real figcaption{padding-top:6px;font-size:.875rem}.real small{display:block;color:var(--sub);font-size:.8125rem}.real a{color:var(--blue)}

@@ -11,7 +11,7 @@ import { music, hold } from './bgm.js';
 import { gate, opened, look, notes, beats, episode, main, met, acts } from '../core/story.js';
 
 const why = (D, g) => (g.k === 'after' ? `「${episode(D.B, g.id).title}」 끝까지 보기` : g.k === 'star' ? `별 ${g.now} / ${g.need}` : g.k === 'mate' ? `${D.cast[g.who].name} 합류` : `${D.cast[g.who].name} 호감도 ${g.now} / ${g.need}`);
-const chapter = (B, ep) => (main(ep) ? `메인 ${B.story.filter(main).indexOf(ep) + 1}장` : '');
+const chapter = (B, ep) => (ep.stage ? `대형 이슈 ${ep.stage}${ep.id.endsWith('o') ? ' 앞' : ' 뒤'}` : main(ep) ? `메인 ${B.story.filter(main).indexOf(ep) + 1}장` : '');
 function card(D, S, e) {
   const ok = opened(D.B, S, e.id), t = S.tale[e.id], kind = chapter(D.B, e) || D.cast[e.who[0]].name;
   const art = `<div class="cv">${pixel(`tale-${e.id}`, backdrop(...e.cover), 480, 480, 'px')}<div class="cvw">${ok ? e.who.map((m) => portrait(m, { mood: e.face })).join('') : icon('lock')}</div></div>`;
@@ -20,8 +20,8 @@ function card(D, S, e) {
 export function list(D, S) {
   top('<h1>이야기</h1>'); setTimeout(() => { const r = $('.p-tales'); if (r) paint(r); });
   const own = D.B.story.filter((e) => !main(e)), mine = own.filter((e) => met(D.B, S, e)), rest = own.length - mine.length, put = (l) => `<div class="tales">${l.map((e) => card(D, S, e)).join('')}</div>`;
-  const seen = D.B.meet.filter((e) => met(D.B, S, e)), first = seen.length ? `<h2 class="sh">첫 만남 ${seen.length} / ${D.B.meet.length}</h2><div class="mets">${seen.map((e) => `<button class="met" data-go="story:${e.id}" style="--z:${D.cast[e.who[0]].tint}">${portrait(e.who[0], { face: true })}<span><b>${esc(e.title)}</b><small>${D.cast[e.who[0]].name}${S.tale[e.id]?.ends ? '' : ' · 새 이야기'}</small></span></button>`).join('')}</div>` : '';
-  return `<h2 class="sh">메인</h2>${put(D.B.story.filter(main))}<h2 class="sh">동료 ${mine.length} / ${own.length}</h2>${put(mine)}${rest ? `<p class="more3">${icon('lock')}합류 전 동료 ${rest}명</p>` : ''}${first}`;
+  const issues = D.B.scenes.filter((e) => opened(D.B, S, e.id)), seen = D.B.meet.filter((e) => met(D.B, S, e)), first = seen.length ? `<h2 class="sh">첫 만남 ${seen.length} / ${D.B.meet.length}</h2><div class="mets">${seen.map((e) => `<button class="met" data-go="story:${e.id}" style="--z:${D.cast[e.who[0]].tint}">${portrait(e.who[0], { face: true })}<span><b>${esc(e.title)}</b><small>${D.cast[e.who[0]].name}${S.tale[e.id]?.ends ? '' : ' · 새 이야기'}</small></span></button>`).join('')}</div>` : '';
+  return `<h2 class="sh">메인</h2>${put(D.B.story.filter(main))}${issues.length ? `<h2 class="sh">대형 이슈 ${D.B.crisis.filter((c) => S.star[`b${c.stage}`]).length} / ${D.B.crisis.length}</h2>${put(issues)}` : ''}<h2 class="sh">동료 ${mine.length} / ${own.length}</h2>${put(mine)}${rest ? `<p class="more3">${icon('lock')}합류 전 동료 ${rest}명</p>` : ''}${first}`;
 }
 let off = null;
 export const stop = () => { off?.(); off = null; };

@@ -4,13 +4,14 @@ import { FIRST, WRITE, makeRound, grade } from './games.js';
 import { pickOne, stock } from './deck.js';
 import { findSub, inField, need, pairOf } from './stage.js';
 import { earn, bondLevel } from './bond.js';
+import { crisisOf, node, pickAct } from './crisis.js';
 
 const perk = (B, s, k) => (s.team ?? [s.mate]).reduce((a, m) => a || (B.skill[m]?.[k] ?? 0), 0); // 함께 간 사람의 특성. 사람마다 다르므로 겹치지 않는다
 export const FX = ['veil', 'cut', 'guard', 'retry', 'stop'];
 export const paceOf = (B, s) => perk(B, s, 'time') || 1; // 제한 시간 배율
 export const fields = (B, s, c) => (s.team ?? []).filter((m) => inField(B.field[m], c)); // 이 문제를 맡은 팀원
-export function newRun(bank, B, log, tick, { seed, mate, team = null, sub = null, zone = null, concept = null, day = 1, avoid = [], choice = false }) {
-  const u = sub ? findSub(B, sub) : null, crew = u && u.lv > 1 ? team ?? [mate] : null, me = { mate, team: crew }, max = B.hp + perk(B, me, 'hp');
+export function newRun(bank, B, log, tick, { seed, mate, team = null, sub = null, zone = null, concept = null, day = 1, avoid = [], choice = false, crisis = null }) {
+  const u = sub ? findSub(B, sub) : null, crew = crisis || (u && u.lv > 1) ? team ?? [mate] : null, me = { mate, team: crew }, max = B.hp + perk(B, me, 'hp');
   const s = { v: 1, seed: seed >>> 0, rnd: seed >>> 0, mate, zone: sub ?? zone, concept, day, hp: max, max, hints: (crew ? 0 : B.hints) + perk(B, me, 'hints'), combo: 0, best: 0, bond: 0, own: {}, act: [], paid: [], score: 0, step: 0, phase: 'route', opts: [], node: null, log: [], games: [], ...(sub ? { sub, avoid } : {}), ...(choice ? { choice } : {}), ...(crew ? { team: crew, use: Object.fromEntries(crew.map((m) => [m, 2])), gauge: 0 } : {}) };
   return concept ? deal(B, log, { ...s, phase: 'play', node: { kind: 'drill', left: 5 }, q: next(bank, B, log, tick, { ...s, node: { kind: 'drill' } }) }) : { ...s, opts: route(bank, B, log, tick, s) };
 }
@@ -24,8 +25,12 @@ function route(bank, B, log, tick, s) {
   if (s.step % 2 === 1) out.push({ kind: 'rest' }); else if (games[2]) out.push({ kind: 'risk', game: games[2], zone: spot(games[2]) });
   return out;
 }
+export function newCrisis(bank, B, log, tick, { seed, n, day }) { // 대형 이슈. 함께할 사람은 이야기가 정한다
+  const C = crisisOf(B, n), s = newRun(bank, B, log, tick, { seed, mate: C.team[0], team: C.team, day, crisis: n }); return { ...s, crisis: n, fell: 0, phase: 'act', node: node(C, 0), opts: [] };
+}
 function next(bank, B, log, tick, s, skip = []) { // 지난번에 나온 문제는 다른 문제가 다 떨어졌을 때만 낸다
   const r = rng(s.rnd + s.log.length * 104729 + s.step * 31 + 5 + skip.length * 13), used = [...s.log.map((l) => l.id), ...skip], recent = used.slice(-3).map((id) => bank.byId.get(id)?.c), n = s.node, lv = level(B, s), PLAY = plays(B, s), boss = s.sub ? findSub(B, s.sub).boss : ['essay'], wide = !!s.sub; // 구역 근무는 그 스테이지의 놀이 안에서만 고른다
+  if (s.crisis) return pickAct(bank, B, log, tick, s, r, used);
   const games = n.kind === 'boss' ? r.shuffle(boss) : n.kind === 'drill' ? r.shuffle(PLAY) : [n.game], more = wide ? r.shuffle([...PLAY, ...boss].filter((g) => !games.includes(g))) : ['essay'], areas = [...new Set([n.zone ?? s.zone, s.zone, s.concept ? undefined : null])].filter((z) => z !== undefined);
   for (const old of s.avoid?.length ? [s.avoid, []] : [[]]) for (const zone of wide ? areas : [undefined]) for (const game of [...games, ...more]) for (const z of zone === undefined ? areas : [zone]) {
     if (old.length && z === null && s.zone) continue; const got = pickOne(bank, log, tick, { game, zone: z, concept: s.concept, used: [...used, ...old], recent: s.concept ? [] : recent, r, lv }); if (got) return { game, ...got, ...(lv > 1 ? { lv } : {}) };
@@ -61,22 +66,31 @@ export function coop(B, s) { // 두 사람이 함께 쓰는 기술. 짝이 맞�
 export function answer(bank, B, log, tick, s, a) {
   if (s.phase !== 'play' || !s.q) return { s, log, tick, result: null };
   const x = round(bank, s), score = grade(bank, x, a), ok = score >= B.pass, old = log[s.q.id] ?? [0, 0, 0, false], T = tick + 1, fx = s.fx ?? {};
-  const drill = s.node.kind === 'drill', risk = s.node.kind === 'risk', used = s.used ?? [], again = !ok && !drill && !fx.retry && perk(B, s, 'again') && !used.includes('again');
+  const last = s.crisis && s.step === crisisOf(B, s.crisis).acts.length - 1, drill = s.node.kind === 'drill', risk = s.node.kind === 'risk', used = s.used ?? [], again = !ok && !drill && !fx.retry && perk(B, s, 'again') && !used.includes('again');
   if (!ok && (fx.retry || again)) { const seed = [1, 2, 3, 4].map((k) => s.q.seed + k).find((v) => makeRound(bank, s.q.game, s.q.id, v, s.q.lv)) ?? s.q.seed; return { s: { ...s, fx: { ...fx, retry: false }, ...(again ? { used: [...used, 'again'] } : {}), q: { ...s.q, seed } }, log, tick, result: { ok: false, score, retry: true, hurt: 0 } }; }
   const mine = fields(B, s, bank.byId.get(s.q.id).c).length > 0; let { hp, combo, best, hints } = s, hurt = 0, got = {}, held = false; const row = (k) => { const n = perk(B, s, k); return n && combo % n === 0 ? 1 : 0; };
   if (ok) { combo++; best = Math.max(best, combo); got = earn(B, s, bank.byId.get(s.q.id).c, old[0] > 0 && !old[3]); if (!drill) { hp += row('chain') + (risk ? perk(B, s, 'douse') : 0); hints = Math.min(9, hints + row('spark')); } } else {
     const net = perk(B, s, 'net'), safe = fx.guard || (net && combo >= net) || (s.node.kind === 'boss' && perk(B, s, 'boss')); combo = 0;
-    if (!drill && !safe) { hurt = risk && !perk(B, s, 'risk') && !mine ? B.riskHurt : 1; if (s.hp > 0 && hp - hurt <= 0 && perk(B, s, 'save') && !used.includes('save')) { hurt = hp - 1; held = true; } }
+    if (!drill && !safe) { hurt = last || (risk && !perk(B, s, 'risk') && !mine) ? B.riskHurt : 1; if (s.hp > 0 && hp - hurt <= 0 && perk(B, s, 'save') && !used.includes('save')) { hurt = hp - 1; held = true; } }
   }
   hp = Math.max(0, Math.min(s.max, hp - hurt));
-  const n = { ...s, hp, hints, combo, best, ...(held ? { used: [...used, 'save'] } : {}), ...got, act: [], score: s.score + Math.round(score * 100), node: { ...s.node, left: s.node.left - 1 }, log: [...s.log, { id: s.q.id, g: s.q.game, s: score }], phase: 'judged', hinted: false, fx: {}, ...(s.team ? { gauge: ok ? Math.min(B.gauge, s.gauge + 1 + (mine ? 1 : 0) + (risk ? 1 : 0)) : s.gauge } : {}) };
+  const n = { ...s, hp, hints, combo, best, ...(held ? { used: [...used, 'save'] } : {}), ...got, act: [], score: s.score + Math.round(score * 100), node: { ...s.node, left: s.node.left - (s.crisis && !ok ? 0 : 1) }, log: [...s.log, { id: s.q.id, g: s.q.game, s: score }], phase: 'judged', hinted: false, fx: {}, ...(s.team ? { gauge: ok ? Math.min(B.gauge, s.gauge + 1 + (mine ? 1 : 0) + (risk ? 1 : 0)) : s.gauge } : {}) };
   return { s: n, log: { ...log, [s.q.id]: [old[0] + 1, old[1] + (ok ? 1 : 0), T, ok] }, tick: T, result: { ok, score, hurt } };
 }
 const hits = (B, s) => s.log.filter((l) => l.s >= B.pass).length;
 export function alive(B, s) { // 남은 문제를 모두 맞히면 최저 통과 기준에 닿는가. 닿으면 체력이 0이어도 근무를 잇는다
   const left = s.node.left + (s.node.kind === 'boss' ? 0 : (B.steps - 1 - s.step) * asks(B, s) + B.boss); return hits(B, s) + left >= need(B, s.log.length + left, 0);
 }
+function march(bank, B, log, tick, s) { // 대형 이슈의 흐름: 국면 안내(act) → 문제 → 다음 국면. 체력이 다하면 물러났다가(fallen) 그 국면을 다시 한다
+  const C = crisisOf(B, s.crisis), open = (t) => deal(B, log, { ...t, phase: 'play', q: next(bank, B, log, tick, t) });
+  if (s.phase === 'act') return open(s);
+  if (s.phase === 'fallen') return open({ ...s, hp: s.max, use: Object.fromEntries(s.team.map((m) => [m, 2])) });
+  if (s.phase !== 'judged') return s;
+  if (s.node.left <= 0) { const step = s.step + 1; return step >= C.acts.length ? { ...s, phase: 'end', q: null, clear: true } : { ...s, step, phase: 'act', q: null, node: node(C, step) }; }
+  return s.hp <= 0 ? { ...s, phase: 'fallen', q: null, fell: s.fell + 1, node: node(C, s.step) } : open(s);
+}
 export function advance(bank, B, log, tick, s) {
+  if (s.crisis) return march(bank, B, log, tick, s);
   if (s.phase === 'judged') {
     if (s.hp <= 0 && !alive(B, s)) return { ...s, phase: 'end', q: null, clear: false };
     if (s.node.left > 0) { const q = next(bank, B, log, tick, s); if (q) return deal(B, log, { ...s, phase: 'play', q }); }

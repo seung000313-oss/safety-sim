@@ -1,6 +1,6 @@
 // 메뉴 안의 화면: 도감, 오답, 인물, 기록, 설정
 import { esc, keyed, icon, stars, top as bar } from './ui.js';
-import { owned } from '../core/stage.js';
+import { owned, starSum } from '../core/stage.js';
 import { fieldNames, mateCard } from './stageui.js';
 import { portrait } from './art.js';
 import { stars as grade, past } from '../core/deck.js';
@@ -41,5 +41,5 @@ export function stat(D, S) {
 }
 export function settings(D, S) { return `${top('설정', 'menu')}<div class="sets"><label class="row"><b>소리</b><input type="checkbox" role="switch" data-set="sound"${S.set.sound ? ' checked' : ''}></label><label class="row"><b>배경 음악</b><input type="checkbox" role="switch" data-set="music"${S.set.music ? ' checked' : ''}></label><label class="row"><b>시간제한 없음</b><input type="checkbox" role="switch" data-set="calm"${S.set.calm ? ' checked' : ''}></label><section class="mv"><h2>처음부터</h2><p><button class="btn sm danger" data-act="wipe">기록 지우기</button></p></section></div>`; }
 export function load() { return `${top('저장과 복구')}<div class="sets"><section class="mv"><h2>저장</h2><p>저장을 누르면 지금까지의 기록이 모두 든 링크가 복사됩니다. 메모나 채팅방에 붙여 두십시오.</p><p><button class="btn pri" data-act="save">${icon('save')}저장하고 링크 복사</button></p></section><section class="mv"><h2>복구</h2><p>링크를 열거나, 여기에 붙여 넣습니다.</p><textarea id="code" rows="4" aria-label="이어하기 링크" spellcheck="false" autocomplete="off"></textarea><p><button class="btn" data-act="import">불러오기</button></p><p id="mvmsg" role="status"></p></section></div>`; }
-const sum = (D, S) => `<dl class="nums"><div><dt>별</dt><dd>${Object.values(S.star).reduce((a, v) => a + v, 0)}</dd></div><div><dt>푼 문제</dt><dd>${Object.keys(S.log).length}</dd></div><div><dt>근무</dt><dd>${S.day - 1}회</dd></div></dl>`;
+const sum = (D, S) => `<dl class="nums"><div><dt>별</dt><dd>${starSum(S.star)}</dd></div><div><dt>푼 문제</dt><dd>${Object.keys(S.log).length}</dd></div><div><dt>근무</dt><dd>${S.day - 1}회</dd></div></dl>`;
 export const choice = (D, a, b) => `<div class="cover"><div class="card brief" role="dialog" aria-modal="true" aria-label="기록 고르기"><h2>기록 고르기</h2><p><b>링크의 기록</b></p>${sum(D, b)}<p><b>이 기기의 기록</b></p>${sum(D, a)}<button class="btn pri" data-act="take">링크의 기록으로 바꾸기</button><button class="btn" data-act="stay">이 기기의 기록 유지</button></div></div>`;
